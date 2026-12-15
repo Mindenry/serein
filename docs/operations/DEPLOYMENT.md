@@ -8,7 +8,7 @@ This guide covers the hosted Netlify deployment (currently live at <https://sere
 
 ```
 Browser ──HTTPS──▶ Netlify CDN
-                     ├─▶ static SPA (apps/web/.output/public; Nuxt 3, ssr: false)
+                     ├─▶ static SPA (apps/web/.output/public; Nuxt 4.7, ssr: false)
                      ├─▶ Netlify Function "api"  /api/* → NestJS via serverless-http
                      └─▶ Netlify scheduled Function "maintenance" every 5 minutes
                                    │
@@ -101,6 +101,8 @@ curl -fsS https://serein-studio.netlify.app/api/v1/health/ready
 # Expect {"status":"ready","checks":{"database":"up","redis":"disabled"}}
 
 node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app
+node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app
+node e2e/scripts/axe-audit.mjs https://serein-studio.netlify.app
 
 # Full journeys against the deployed site (mutates demo data; restore the dump afterwards if needed)
 E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts
@@ -110,7 +112,8 @@ Also verify:
 - Login sets `Secure; HttpOnly` cookies on the site domain and `/api/v1/auth/me` succeeds.
 - An owner can load `/admin`, staff reach `/staff`, customers reach `/account` and `/booking`.
 - `POST /api/v1/internal/maintenance` returns 401 without `x-maintenance-secret` and 200 with the secret.
-- Netlify's Functions tab lists `api` and `maintenance`; scheduled runs every 5 minutes appear in function logs.
+- Netlify's Functions tab lists `api` and `maintenance`; scheduled runs every 5 minutes appear in function logs (observed returning 200 about every five minutes).
+- Static responses carry the CSP and framing headers, and `/og-image.jpg` (1200x630 JPEG) plus Open Graph/Twitter meta tags are present in the generated HTML.
 
 ### Operation limits on Netlify
 
@@ -254,8 +257,8 @@ curl -fsS https://serein.example.com/api/v1/health/ready
 - **Logs:** JSON to stdout/stderr (`StructuredLogger`, request interceptor with method/path/status/duration/user, BullMQ job events). Netlify shows them under Functions logs.
 - **Background jobs:** with Redis and `ENABLE_JOBS=true`, BullMQ repeatable jobs run inside the API process. With `ENABLE_JOBS=false`, the queue is not registered; call `POST /api/v1/internal/maintenance` with `x-maintenance-secret` on a schedule (the Netlify scheduled function does this every 5 minutes).
 - **Uploads:** payment slips are rows in PostgreSQL (`payments.slip_data`); no uploads directory is needed. Back up the database instead.
-- **Assets:** `apps/web/public/robots.txt` disallows `/admin`, `/account`, `/staff`, `/api/`, `/cart` and `/checkout` and points to `/sitemap.xml`; `sitemap.xml` lists the public pages plus the seeded service and product slugs. Regenerate the sitemap when the catalogue changes.
-- **Live audit:** run `node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app`; the latest results and remaining gaps are in `docs/testing/LIVE_AUDIT.md`.
+- **Assets and share previews:** `apps/web/public/robots.txt` disallows `/admin`, `/account`, `/staff`, `/api/`, `/cart` and `/checkout` and points to `/sitemap.xml`; `sitemap.xml` lists the public pages plus the seeded service and product slugs. Regenerate the sitemap when the catalogue changes. `og-image.jpg` (1200x630) is referenced by the Open Graph and Twitter meta tags in `nuxt.config.ts`. Static responses include the Content-Security-Policy from `netlify.toml`.
+- **Audits:** run `node e2e/scripts/audit-live.mjs` and `node e2e/scripts/axe-audit.mjs` against the deployed URL; current results and remaining gaps are in `docs/testing/LIVE_AUDIT.md` (last run: 51 pages / 48 checks / 64 links, axe 0 violations on 22 pages).
 
 ## Scaling notes
 

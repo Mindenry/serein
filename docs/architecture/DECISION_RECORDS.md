@@ -8,7 +8,7 @@ Format: **Context → Decision → Consequences → Status**. All records are `A
 
 **Context.** The platform has tightly coupled financial and scheduling invariants, a single team-sized codebase and one initial branch. Microservices would introduce distributed transactions and operational overhead without a current benefit.
 
-**Decision.** Build one NestJS API with domain modules and one Nuxt 3 application, organised as a pnpm/Turborepo monorepo. Shared pure logic and Zod schemas live in `@serein/shared`.
+**Decision.** Build one NestJS API with domain modules and one Nuxt application (Nuxt 3 originally, upgraded to 4.7.1 in ADR-016), organised as a pnpm/Turborepo monorepo. Shared pure logic and Zod schemas live in `@serein/shared`.
 
 **Consequences.** One database transaction can cover payment approval, inventory, appointment state and audit logs. Modules are separated by folder and dependency direction, not network boundaries; discipline is required to avoid cross-module reach-through (services read other modules' tables directly only in the few places documented in code, e.g. payments applying order/appointment effects).
 
@@ -198,5 +198,23 @@ These definitions are returned by the API and displayed above every report on th
 - Deploy with `scripts/deploy-netlify.mjs`: build, stage outside the git repo, then `netlify deploy --prod --no-build` using stored CLI auth.
 
 **Consequences.** A working public deployment at <https://serein-studio.netlify.app> with no external accounts beyond the Netlify and Vercel accounts already present on the machine. Costs: no SSR on the hosted site, cold starts and a 4 MB slip limit on functions, 5-minute maintenance granularity, per-instance rate limits, no Redis cache, and reliance on Neon's free-plan limits. The repository keeps the same domain code; PostgreSQL is now the only supported database and the Compose/Docker setup uses PostgreSQL 18.
+
+**Status.** Accepted.
+
+---
+
+## ADR-016 — Nuxt 4.7.1, dependency overrides, static CSP and accessibility fixes
+
+**Context.** After the first Netlify deploy, `pnpm audit --prod` still reported Nuxt 3.21.11 server/dev advisories and `tar` 7.5.24 advisories in the Nuxt build chain. An axe-core scan of 22 pages found 41 serious accessibility violations (contrast, ARIA and name mismatches), static responses had no Content-Security-Policy, shared links had no preview image and appointments could not be added to a calendar.
+
+**Decision.**
+- Upgrade Nuxt from 3.21.11 to 4.7.1 (and vue-router to 5.7.1). Fix the indexed-access type errors surfaced by Nuxt 4 instead of relaxing the compiler.
+- Add root `pnpm.overrides` for `tar@^8.1.8` and `minimatch@^11.0.8`; review and remove them when upstream releases depend on fixed versions. Nuxt 4, Zod 4.6.6 and the overrides bring `pnpm audit --prod` to 0 vulnerabilities.
+- Add a static Content-Security-Policy in `netlify.toml` (`self` sources, inline scripts/styles allowed for the SPA shell, same-origin/blob frames for slips, `object-src 'none'`, `frame-ancestors 'none'`). Keep Helmet's CSP off in the API so private PDF/image slips can render in the admin iframe.
+- Darken muted and bronze text tokens for 4.5:1 contrast, remove reduced-opacity calendar events, use a dark staff-avatar background with a colour ring, add `role="img"` to star ratings and remove redundant `aria-label` attributes.
+- Add Open Graph/Twitter tags with `og-image.jpg` (1200x630) and a client-side `.ics` download on appointment detail pages.
+- Add an axe-core audit script (`e2e/scripts/axe-audit.mjs`) and a `docker` CI job that builds both Dockerfiles.
+
+**Consequences.** `pnpm audit --prod` reports 0 vulnerabilities, axe reports 0 WCAG A/AA violations on 22 pages, the live audit still passes, and social previews and calendar export work. The CSP allows inline scripts/styles (no nonce support in the static SPA), the Docker images are built in CI but not started on this host, and override versions must be revisited when upstream packages update.
 
 **Status.** Accepted.

@@ -19,6 +19,7 @@
 | Build | Turborepo + tsup + tsc + `nuxt build` | workspace | All production bundles build. |
 | Health smoke | screenshot script + deployed smoke | `e2e/scripts/screenshots.mjs`, `e2e/scripts/remote-smoke.mjs` | Every public/account/admin/staff page renders as an authenticated or guest user; screenshots are captured into `docs/screenshots`; the remote smoke checks the deployed Netlify site read-only. |
 | Deployed E2E | Playwright | `e2e/tests/customer-journeys.spec.ts` + `e2e/playwright.remote.config.ts` | The same two journeys against `https://serein-studio.netlify.app` (no local web servers), covering the Netlify Function, Neon, slip upload/download and SPA routing. |
+| Accessibility | axe-core + Playwright | `e2e/scripts/axe-audit.mjs` | Automated WCAG 2.0/2.1/2.2 A and AA rule scan of 22 public, account, admin, staff and mobile views (0 violations on the final deploy). |
 
 ## API integration environment
 
@@ -67,12 +68,12 @@ Both tests use a fresh browser context and a newly registered customer with a un
 
 - **Email/SMS delivery** — not implemented, so not tested.
 - **Real payment gateway callbacks/webhooks** — provider is sandbox-only; signature verification and retry behaviour are out of scope.
-- **Accessibility audit with assistive technology** — semantic HTML, focusable controls, labels, skip links and contrast were reviewed manually; no axe-core or screen-reader automation is included.
-- **Docker image builds / container run** — Compose config was validated, but images were not built in this environment (see Test Results).
+- **Manual accessibility audit with assistive technology** — automated axe-core scanning finds 0 WCAG A/AA violations on 22 pages, but no manual keyboard, zoom or screen-reader pass is included.
+- **Docker container runtime** — CI builds both Docker images and Compose config validates, but `docker compose up` was not run on this host (Docker Desktop unavailable).
 - **PDF slip upload E2E** — magic-byte validation covers PNG/JPEG/WebP/PDF in code and PNG/HTML-like content are tested; Playwright uploads a PNG sample only.
 - **Load/performance testing** — not performed. The concurrency test covers correctness under one simultaneous race, not sustained load.
 - **Automatic unpaid-order expiry job** — no job exists in this release, so none is tested (appointment expiry exists and is covered by service tests and the maintenance endpoint).
-- **Netlify scheduled-function timer** — the scheduled function and the secret-protected endpoint it calls are deployed and the endpoint is tested; waiting for an automatic cron firing and reading Netlify's scheduler logs was not done in this environment.
+- **Netlify scheduled-function timer** — verified from Netlify function logs: the five-minute schedule runs and receives HTTP 200 from the API. The local test suite invokes the endpoint and services directly rather than waiting for a cron tick.
 
 ## Running
 
@@ -85,6 +86,7 @@ pnpm --filter @serein/e2e test
 pnpm test
 # deployed site
 node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app
+node e2e/scripts/axe-audit.mjs https://serein-studio.netlify.app
 E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts
 ```
 

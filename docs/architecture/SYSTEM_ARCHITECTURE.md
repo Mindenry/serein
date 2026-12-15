@@ -18,7 +18,7 @@ Customer / Staff / Admin browser
             │  HTTPS (same origin)
             ▼
 ┌──────────────────────────────┐
-│ Nuxt 3 SSR (apps/web)        │
+│ Nuxt 4 SSR (apps/web)        │
 │  pages, components, layouts  │
 │  server/api/[...path].ts ────┼──────────────┐
 └──────────────────────────────┘              │ server-side proxy
@@ -45,7 +45,7 @@ The API is a single deployable process with clear module boundaries. There are n
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/web` | Nuxt 3 / Vue 3 / TypeScript UI. Public, account, admin and staff areas. Also hosts the same-origin `/api/**` proxy. |
+| `apps/web` | Nuxt 4.7 / Vue 3 / TypeScript UI. Public, account, admin and staff areas. Also hosts the same-origin `/api/**` proxy. |
 | `apps/api` | NestJS application: controllers, guards, services, Drizzle schema/migrations, seed, integration tests. |
 | `packages/shared` | Framework-free logic used by both API and web: role/permission matrix, statuses and transition maps, money helpers, coupon maths, time helpers, Zod request schemas. |
 | `packages/types` | Frontend-facing view-model/DTO types (`ProductDetail`, `AppointmentDetail`, `DashboardOverview`, …). |
@@ -218,7 +218,7 @@ Redis cache: only public business info (`public:business`, 60 s TTL), invalidate
 
 ## 9. Frontend architecture
 
-- **Rendering:** Nuxt 3 SSR locally (`ssr: true` by default) and a static SPA when `NUXT_SPA=true` (the Netlify build uses `nuxt generate`). Auth/session is bootstrapped in `plugins/auth.ts`: `/auth/me`, then one refresh attempt on 401 when the CSRF cookie exists. On the server, rotated `Set-Cookie` headers from the API are appended to the SSR response; in the browser (SPA), the browser sends its own cookies and the refreshed session is read from the response body. `plugins/cart.client.ts` hydrates the localStorage cart after mount to avoid hydration mismatches.
+- **Rendering:** Nuxt 4.7 SSR locally (`ssr: true` by default) and a static SPA when `NUXT_SPA=true` (the Netlify build uses `nuxt generate`). Auth/session is bootstrapped in `plugins/auth.ts`: `/auth/me`, then one refresh attempt on 401 when the CSRF cookie exists. On the server, rotated `Set-Cookie` headers from the API are appended to the SSR response; in the browser (SPA), the browser sends its own cookies and the refreshed session is read from the response body. `plugins/cart.client.ts` hydrates the localStorage cart after mount to avoid hydration mismatches.
 - **API client:** `useApi()` wraps `useRequestFetch()`, attaches the CSRF header, normalises errors into `ApiRequestError`, and retries once after a successful `/auth/refresh` on 401.
 - **State:** composables built on `useState` (`useAuth`, `useCart`, `useToast`, `useConfirm`); no extra state library.
 - **Layouts:** `default` (storefront), `auth`, `account`, `admin` (sidebar, breadcrumbs, module search, notifications, profile menu), `staff`.

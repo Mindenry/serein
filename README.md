@@ -161,7 +161,7 @@ Results from the last run on 15 December 2026:
 
 The audit script and the report behind those numbers are described in [docs/testing/LIVE_AUDIT.md](docs/testing/LIVE_AUDIT.md). Test strategy and history are in [docs/testing/TEST_STRATEGY.md](docs/testing/TEST_STRATEGY.md) and [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md).
 
-GitHub Actions runs the same checks with PostgreSQL 18 and Redis service containers. The workflow is in `.github/workflows/ci.yml`; the run on 15 December 2026 passed ([run 49551151802](https://github.com/Mindenry/serein/actions/runs/49551151802)).
+GitHub Actions runs two jobs: `verify` (lint, typecheck, build, Netlify bundle, tests and E2E against PostgreSQL 18 and Redis service containers) and `docker` (builds the API and web images). The workflow is in `.github/workflows/ci.yml`; the run on 15 December 2026 passed ([run 49562817119](https://github.com/Mindenry/serein/actions/runs/49562817119)).
 
 ## Netlify deployment
 

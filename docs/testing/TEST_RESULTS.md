@@ -21,8 +21,11 @@ All results below come from commands actually executed in this environment on th
 | Maintenance endpoint | `POST /api/v1/internal/maintenance` | **200** with the configured secret (`expiredHolds`, `expiredAppointments`, `remindersSent`, `expiredPoints`, `durationMs`); **401** without it. |
 | Production build | `pnpm build` | **Passed** — 4 builds successful (shared, types, api, web). |
 | Netlify build + deploy | `NETLIFY_SITE_ID=… pnpm deploy:netlify` | **Passed** — SPA, API function and maintenance function uploaded; deploy live at the production URL. |
-| GitHub Actions CI | `verify` job on `Mindenry/serein` run `49551151802` | **Passed** — PostgreSQL 18 and Redis service containers, builds, Netlify bundle, migrate/seed, lint, typecheck, Playwright Chromium install, 47 tests including local E2E. The first run failed because Turbo strips job env vars from task processes; the workflow now writes `.env` from the job environment before tests. |
-| Compose validation | `docker compose -f infra/docker/docker-compose.yml config --quiet` | **Valid** (PostgreSQL 18 + Redis + API + web; images not built). |
+| Accessibility scan | `node e2e/scripts/axe-audit.mjs https://serein-studio.netlify.app` | **Passed** — 22 pages scanned with axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), **0 violations**. Baseline before fixes was 41 serious violations. |
+| Dependency audit | `pnpm audit --prod` | **0 vulnerabilities** after Nuxt 4.7.1 and pnpm overrides `tar@^8.1.8`, `minimatch@^11.0.8`. |
+| Scheduled maintenance | Netlify function logs (`netlify logs --function maintenance`) | **Verified** — function fired every 5 minutes (e.g. 13:55, 14:00, 14:05, 14:10, 14:15 UTC) and logged HTTP 200 from the API each time. |
+| GitHub Actions CI | `verify` and `docker` jobs on `Mindenry/serein`, run `49562817119` | **Passed** — PostgreSQL 18 and Redis service containers, builds, Netlify bundle, migrate/seed, lint, typecheck, Playwright install, `.env`, 47 tests including E2E, plus Docker image builds for API and web. Earlier failure cause: Turbo strips job env vars from task processes; the workflow now writes `.env` from the job environment before tests. |
+| Compose validation | `docker compose -f infra/docker/docker-compose.yml config --quiet` | **Valid** (PostgreSQL 18 + Redis + API + web; images are built in CI, containers not started on this host). |
 
 ## Platform change: MySQL 8.4 → PostgreSQL 18
 
@@ -44,7 +47,7 @@ A full live audit (`e2e/scripts/audit-live.mjs`) and dependency audit (`pnpm aud
 1. **Netlify "Powered by Netlify" badge** — Netlify's free-plan HUD injected `#nl-badge-frame` and `/.netlify/scripts/hud`. Set `built_with_badge_enabled=false` on the site; verified no badge iframe, HUD frame, HUD script or branding text in the rendered DOM.
 2. **Customer orders list broken** — `/account/orders` requested `GET /api/v1/me/orders` (404). Changed to `GET /api/v1/orders`; the live audit now loads the page with no API failures and `remote-smoke.mjs` covers it.
 3. **`robots.txt` / `sitemap.xml` returned SPA HTML** — the `/*` fallback served `index.html` with 200. Added `apps/web/public/robots.txt` and `apps/web/public/sitemap.xml` (48 URLs); both now return the correct `text/plain` and `application/xml` content types.
-4. **`zod` 3.25.76 high advisory (GHSA-mrhx-c7xc-m3w5)** — upgraded to `zod@4.6.6` in shared and API; lint, typecheck, all 47 tests and the deployed journeys pass unchanged. Remaining `pnpm audit --prod`: 21 high, 14 moderate, 3 low, all in Nuxt 3.21.11 server/dev advisories fixed in Nuxt 4.6.x and `tar` 7.5.24 inside the Nuxt build chain (`@vercel/nft > @mapbox/node-pre-gyp`).
+4. **`zod` 3.25.76 high advisory (GHSA-mrhx-c7xc-m3w5)** — upgraded to `zod@4.6.6` in shared and API; lint, typecheck, all 47 tests and the deployed journeys pass unchanged. At that point `pnpm audit --prod` still listed Nuxt 3.21.11 and `tar` 7.5.24 advisories; the later hardening pass below upgraded Nuxt to 4.7.1 and added pnpm overrides, bringing the report to 0 vulnerabilities.
 5. **Netlify CLI deploy staging** — already handled by `scripts/deploy-netlify.mjs` (temp-dir staging + absolute paths) and re-used for this deploy.
 
 The local 47-test suite and both remote E2E journeys were re-run after these fixes. The Neon database was restored from the pristine seed dump after the mutating remote E2E run. Remaining gaps are listed in [LIVE_AUDIT.md](LIVE_AUDIT.md#remaining-gaps-not-blocking-the-demo).
@@ -118,16 +121,28 @@ Run with `e2e/playwright.remote.config.ts` (no local web servers; base URL `http
 
 ### Read-only smoke
 
-`e2e/scripts/remote-smoke.mjs` checked 12 views on the deployed site: home (hero + API catalogue data), shop product list, services list, anonymous `/booking` redirect to sign-in, owner login + dashboard, admin payments list, admin calendar, admin reports, customer account overview, appointments, membership and opening the booking wizard. All 12 passed with no page errors or 5xx responses. After the final database restore, the same smoke passed 12/12 again.
+`e2e/scripts/remote-smoke.mjs` checks 13 views on the deployed site: home (hero + API catalogue data), shop product list, services list, anonymous `/booking` redirect to sign-in, owner login + dashboard, admin payments list, admin calendar, admin reports, customer account overview, appointments, orders list, membership and opening the booking wizard. All 13 passed with no page errors or 5xx responses, including after the final database restore.
+
+## Final hardening pass (15 December 2026)
+
+After the first production deploy the codebase went through another pass:
+
+- **Nuxt 4.7.1 upgrade** (with vue-router 5.7.1) and pnpm overrides for `tar` and `minimatch`; fixed 13 indexed-access type errors surfaced by Nuxt 4's stricter TypeScript config. `pnpm audit --prod` went from 39 advisories to 0.
+- **Accessibility:** added `e2e/scripts/axe-audit.mjs` with `@axe-core/playwright`. The first scan found 41 serious violations across 22 pages; after darkening muted and bronze text tokens, replacing reduced-opacity calendar events, changing staff avatars to a dark background with a colour ring, adding `role="img"` to star ratings and removing redundant `aria-label` attributes, the scan returns 0 violations on all 22 pages.
+- **Static CSP** added to `netlify.toml`, plus Open Graph and Twitter card meta tags and a 1200x630 `og-image.jpg`. The live audit checks the CSP header and content.
+- **Add to calendar:** appointment detail pages download a valid `.ics` file for active appointments; verified on the deployed site with no console errors.
+- **CI:** the workflow now runs a `docker` job that builds both Dockerfiles on Ubuntu. GitHub Actions did not run Docker containers, only image builds.
+- **Scheduled maintenance:** Netlify function logs confirm the five-minute schedule is executing and the API returns 200.
+- **Final local checks after these changes:** lint 6/6, typecheck 6/6, 47 tests passed (shared 7, web 5, API 33, Playwright 2).
+- **Final deployed checks:** live audit 51 pages / 48 checks / 64 links, axe 22 pages / 0 violations, smoke 13/13, deployed Playwright journeys 2/2. The Neon database was restored to the pristine seed dump afterwards.
 
 ## Not verified in this environment
 
-- **Docker image builds and container runtime** — Docker Desktop repeatedly exited on this Windows host, so `docker compose config` was validated but `docker compose build/up` was not executed. The Dockerfiles follow the same pnpm install/build steps that passed locally.
-- **Docker in CI** — the GitHub Actions workflow validates builds and tests on the runner, but it does not build or publish the Docker images.
+- **Docker container runtime** — Docker Desktop is still unavailable on this Windows host, so images build in GitHub Actions but `docker compose up` was not run. Compose config validates and the Dockerfiles follow the same install/build steps used locally.
 - **Load/performance testing** — serverless cold starts were observed informally (1–3 s) but no load test or latency budget was measured.
-- **Screen-reader automation and axe** — not run; WCAG 2.2 AA remains a target, not a certified result.
+- **Manual screen-reader and keyboard audit** — automated axe scan reports 0 WCAG A/AA violations, but no manual assistive-technology pass was done.
 - **Live payment gateway, email/SMS delivery** — not implemented (sandbox provider and in-app notifications only).
-- **Scheduled function automatic trigger** — the maintenance endpoint and function deployment were verified; an automatic cron firing was not waited for/inspected in the Netlify logs. The function's schedule (`*/5 * * * *`) is declared in `netlify/functions/maintenance.mts`.
+- **Backup restore drill from an automated backup** — manual dump restores into Neon were used during delivery; no scheduled backup job or measured RTO/RPO drill exists yet.
 
 ## Reproduce
 
