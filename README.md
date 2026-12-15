@@ -291,10 +291,11 @@ pnpm lint
 pnpm typecheck
 pnpm build
 pnpm build:netlify    # API + single-file function bundle + static SPA (used by Netlify)
-node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app   # read-only production smoke
+node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app   # read-only production smoke (13 checks)
+node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app     # full live audit (51 pages, links, headers, auth)
 ```
 
-The API test suite creates/migrates/truncates/seeds the PostgreSQL database named by `TEST_DATABASE_URL` and uses Redis DB 1 when Redis is available. It runs sequentially with SWC-compiled decorator metadata. See [docs/testing/TEST_STRATEGY.md](docs/testing/TEST_STRATEGY.md) and [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md).
+The API test suite creates/migrates/truncates/seeds the PostgreSQL database named by `TEST_DATABASE_URL` and uses Redis DB 1 when Redis is available. It runs sequentially with SWC-compiled decorator metadata. See [docs/testing/TEST_STRATEGY.md](docs/testing/TEST_STRATEGY.md), [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md) and the detailed [live audit](docs/testing/LIVE_AUDIT.md).
 
 **Latest verified results (final code, 15 December 2026)**
 
@@ -304,7 +305,9 @@ The API test suite creates/migrates/truncates/seeds the PostgreSQL database name
 | `pnpm typecheck` | Passed — 6 turbo tasks |
 | `pnpm test -- --force` (local) | Passed — **47 tests**: shared 7, web 5, API 33, Playwright 2 |
 | Production E2E against <https://serein-studio.netlify.app> | Passed — **2/2 full journeys** (booking + deposit + staff + admin; shopping + order + reports) |
-| Production smoke (`e2e/scripts/remote-smoke.mjs`) | Passed — **12/12** public, admin, staff and customer views |
+| Production smoke (`e2e/scripts/remote-smoke.mjs`) | Passed — **13/13** public, admin, staff and customer views (including the customer orders list) |
+| Live audit (`e2e/scripts/audit-live.mjs`) | Passed — **51 pages**, 48/48 checks, 64/64 internal links; one low-severity note (SPA soft 404); zero console/page/API errors; Netlify HUD badge absent |
+| Dependency audit | `zod` upgraded to 4.6.6 (high advisory removed); 21 high / 14 moderate / 3 low remain in Nuxt/tar build tooling (documented in the live audit) |
 | `pnpm build` | Passed — 4 builds (shared, types, api, web) |
 | `pnpm build:netlify` + deploy | Passed — static SPA, API function and scheduled maintenance function live; `/api/v1/health/ready` reports database up, Redis disabled |
 | Maintenance endpoint | `POST /api/v1/internal/maintenance` returned 200 with the configured secret and 401 without it |
@@ -315,6 +318,8 @@ The API test suite creates/migrates/truncates/seeds the PostgreSQL database name
 ## Deployment on Netlify
 
 **Live site:** <https://serein-studio.netlify.app>
+
+The free-plan "Powered by Netlify" HUD badge is turned off for this site (`built_with_badge_enabled=false`); a live browser check confirms no badge iframe, HUD script or branding text is injected.
 
 Netlify does not provide MySQL or a persistent NestJS/Redis server on this account's plan, so the hosted build uses:
 
@@ -364,7 +369,7 @@ Read [docs/operations/DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) and [docs/op
 - [Architecture decision records](docs/architecture/DECISION_RECORDS.md)
 - [Database design](docs/database/DATABASE_DESIGN.md) and [ERD](docs/database/ERD.md)
 - [API guide](docs/api/API_GUIDE.md)
-- [Test strategy](docs/testing/TEST_STRATEGY.md) and [test results](docs/testing/TEST_RESULTS.md)
+- [Test strategy](docs/testing/TEST_STRATEGY.md), [test results](docs/testing/TEST_RESULTS.md) and [live audit](docs/testing/LIVE_AUDIT.md)
 - [Security checklist](docs/security/SECURITY_CHECKLIST.md)
 - [Deployment](docs/operations/DEPLOYMENT.md), [backup & restore](docs/operations/BACKUP_RESTORE.md), [demo accounts](docs/operations/DEMO_ACCOUNTS.md)
 - [Product requirements](docs/product/REQUIREMENTS.md)
@@ -376,7 +381,9 @@ Read [docs/operations/DEPLOYMENT.md](docs/operations/DEPLOYMENT.md) and [docs/op
 - **Payments are sandbox-only.** No live gateway credentials are configured and no real funds can be captured or refunded. PromptPay QR payloads are demo strings, not EMVCo payloads. Staff approval changes application state only. The `PaymentProvider` interface is the integration point for a real PSP.
 - **Notifications are in-app only.** Appointment reminders and status changes create notification records; no email/SMS provider is integrated. Reminders run via BullMQ when Redis and `ENABLE_JOBS=true` are present, or via the Netlify scheduled function every 5 minutes in the hosted demo.
 - **Single-branch UI.** `business_id` and `branch_id` exist throughout the schema and services are scoped by business, but the interface manages one business and one branch.
-- **Serverless hosting trade-offs.** The Netlify deployment is a static SPA (no SSR for crawlers), the API runs as a Netlify Function with cold starts and a 6 MB request payload cap (4 MB slip limit), rate limits are in-memory per function instance, and there is no Redis cache or BullMQ worker. Scheduled maintenance runs at most every 5 minutes, so holds and unpaid appointments can expire up to a few minutes later than the local BullMQ schedule. The Neon free plan and Netlify free tier have usage and lifecycle limits; they are suitable for a demo and pilot, not for an SLA-backed launch.
+- **Serverless hosting trade-offs.** The Netlify deployment is a static SPA (no SSR for crawlers; unknown routes return HTTP 200 with a client-rendered not-found page, a soft 404), the API runs as a Netlify Function with cold starts and a 6 MB request payload cap (4 MB slip limit), rate limits are in-memory per function instance, and there is no Redis cache or BullMQ worker. Scheduled maintenance runs at most every 5 minutes, so holds and unpaid appointments can expire up to a few minutes later than the local BullMQ schedule. The Neon free plan and Netlify free tier have usage and lifecycle limits; they are suitable for a demo and pilot, not for an SLA-backed launch.
+- **Dependency advisories.** `zod` is patched (4.6.6). `pnpm audit --prod` still reports Nuxt 3.21.11 advisories fixed only in Nuxt 4.6.x and `tar` 7.5.24 advisories in the Nuxt build chain (`@vercel/nft > @mapbox/node-pre-gyp`). The hosted Netlify site ships static files and functions, not a Nitro server, so the Nuxt server-side advisories mainly affect local/Docker SSR mode; plan a Nuxt 4 upgrade and a `tar` override with regression testing.
+- **No Content-Security-Policy.** Netlify static headers cover framing, MIME sniffing, referrer and permissions policies, and Helmet runs in the API, but no CSP is set.
 - **Neon free-plan database.** The hosted database was provisioned through the Vercel Marketplace on the free plan. Review Neon's limits and backups, or move `DATABASE_URL` to a paid PostgreSQL instance before real customer data.
 - **Session nuance.** Single-session logout clears cookies and revokes the refresh family; an already-issued access token remains valid until its short expiry unless the user uses "sign out everywhere" or changes their password, which revoke access tokens immediately.
 - **No email verification or self-service password reset.** Password change is available inside the account; forgotten passwords require an administrator.

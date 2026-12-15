@@ -15,7 +15,8 @@ All results below come from commands actually executed in this environment on th
 | Typecheck | `pnpm typecheck` | **Passed** — 6 Turbo tasks successful. |
 | Local unit + integration + E2E | `pnpm test -- --force` | **Passed** — 6 Turbo tasks, **47 tests passed, 0 failed** (shared 7, web 5, API 33, Playwright 2). |
 | Production E2E | `E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts` | **Passed** — 2/2 full customer journeys against the deployed Netlify site and Neon database. |
-| Production smoke | `node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app` | **Passed** — 12/12 read-only checks (public, owner/admin, customer, redirect for anonymous booking). |
+| Live audit (final deploy) | `node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app` | **Passed** — 51 pages, 48/48 checks, 64/64 internal links return 200, zero page/console/API errors, zero broken images or unlabeled controls, no horizontal overflow on seven 390 px views. One low-severity note: SPA soft-404. Full report: [LIVE_AUDIT.md](LIVE_AUDIT.md). |
+| Production smoke | `node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app` | **Passed** — 13/13 read-only checks (public, owner/admin, customer including orders list, redirect for anonymous booking). |
 | Production readiness | `GET /api/v1/health/ready` | **200** `{"status":"ready","checks":{"database":"up","redis":"disabled"}}`. |
 | Maintenance endpoint | `POST /api/v1/internal/maintenance` | **200** with the configured secret (`expiredHolds`, `expiredAppointments`, `remindersSent`, `expiredPoints`, `durationMs`); **401** without it. |
 | Production build | `pnpm build` | **Passed** — 4 builds successful (shared, types, api, web). |
@@ -34,6 +35,18 @@ The first implementation ran on MySQL 8.4 with `mysql2`. Netlify's free plan on 
 - Redis became optional (`REDIS_URL` empty disables cache and BullMQ); the serverless deployment uses a scheduled function and `POST /api/v1/internal/maintenance` for housekeeping.
 
 After the port, the complete local suite was re-run from scratch and passed (47 tests), and both production journeys passed against the Netlify deployment.
+
+## Live completeness audit follow-up (15 December 2026)
+
+A full live audit (`e2e/scripts/audit-live.mjs`) and dependency audit (`pnpm audit --prod`) found five items, all fixed and re-verified on the deployed site (`6b213c262c4bb949ae8cd102`):
+
+1. **Netlify "Powered by Netlify" badge** — Netlify's free-plan HUD injected `#nl-badge-frame` and `/.netlify/scripts/hud`. Set `built_with_badge_enabled=false` on the site; verified no badge iframe, HUD frame, HUD script or branding text in the rendered DOM.
+2. **Customer orders list broken** — `/account/orders` requested `GET /api/v1/me/orders` (404). Changed to `GET /api/v1/orders`; the live audit now loads the page with no API failures and `remote-smoke.mjs` covers it.
+3. **`robots.txt` / `sitemap.xml` returned SPA HTML** — the `/*` fallback served `index.html` with 200. Added `apps/web/public/robots.txt` and `apps/web/public/sitemap.xml` (48 URLs); both now return the correct `text/plain` and `application/xml` content types.
+4. **`zod` 3.25.76 high advisory (GHSA-mrhx-c7xc-m3w5)** — upgraded to `zod@4.6.6` in shared and API; lint, typecheck, all 47 tests and the deployed journeys pass unchanged. Remaining `pnpm audit --prod`: 21 high, 14 moderate, 3 low, all in Nuxt 3.21.11 server/dev advisories fixed in Nuxt 4.6.x and `tar` 7.5.24 inside the Nuxt build chain (`@vercel/nft > @mapbox/node-pre-gyp`).
+5. **Netlify CLI deploy staging** — already handled by `scripts/deploy-netlify.mjs` (temp-dir staging + absolute paths) and re-used for this deploy.
+
+The local 47-test suite and both remote E2E journeys were re-run after these fixes. The Neon database was restored from the pristine seed dump after the mutating remote E2E run. Remaining gaps are listed in [LIVE_AUDIT.md](LIVE_AUDIT.md#remaining-gaps-not-blocking-the-demo).
 
 ## Unit tests
 

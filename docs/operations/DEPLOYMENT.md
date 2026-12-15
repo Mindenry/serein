@@ -33,6 +33,18 @@ Browser ──HTTPS──▶ Netlify CDN
 - Redirects: `/api/*` → function `api` (force), `/*` → `/index.html` 200.
 - Static headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`. Function responses set their own headers in code (Nest/Helmet).
 
+### Remove the Netlify badge
+
+On the free tier Netlify injected a `/.netlify/scripts/hud` script and a fixed `#nl-badge-frame` iframe titled "Powered by Netlify". The setting `built_with_badge_enabled=false` on the site disables it. Confirm with:
+
+```bash
+curl -s -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+  https://api.netlify.com/api/v1/sites/cc5b03ec-b816-49c8-a1a3-626ae4b2c784 | grep built_with_badge_enabled
+# built_with_badge_enabled=false
+```
+
+`e2e/scripts/audit-live.mjs` also checks for the badge iframe, HUD frame, HUD script and branding text in the rendered page. If a new site is created, set the property once (`PATCH /api/v1/sites/{site_id}` with `{"built_with_badge_enabled": false}`).
+
 ### Environment variables (Netlify site settings, functions/runtime scope)
 
 | Variable | Value / purpose |
@@ -242,6 +254,8 @@ curl -fsS https://serein.example.com/api/v1/health/ready
 - **Logs:** JSON to stdout/stderr (`StructuredLogger`, request interceptor with method/path/status/duration/user, BullMQ job events). Netlify shows them under Functions logs.
 - **Background jobs:** with Redis and `ENABLE_JOBS=true`, BullMQ repeatable jobs run inside the API process. With `ENABLE_JOBS=false`, the queue is not registered; call `POST /api/v1/internal/maintenance` with `x-maintenance-secret` on a schedule (the Netlify scheduled function does this every 5 minutes).
 - **Uploads:** payment slips are rows in PostgreSQL (`payments.slip_data`); no uploads directory is needed. Back up the database instead.
+- **Assets:** `apps/web/public/robots.txt` disallows `/admin`, `/account`, `/staff`, `/api/`, `/cart` and `/checkout` and points to `/sitemap.xml`; `sitemap.xml` lists the public pages plus the seeded service and product slugs. Regenerate the sitemap when the catalogue changes.
+- **Live audit:** run `node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app`; the latest results and remaining gaps are in `docs/testing/LIVE_AUDIT.md`.
 
 ## Scaling notes
 

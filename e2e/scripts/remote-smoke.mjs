@@ -92,6 +92,9 @@ await check('customer account overview loads', customer, '/account', async (page
 await check('customer appointments load', customer, '/account/appointments', async (page) => {
   await page.waitForFunction(() => /appointment/i.test(document.body.innerText) && document.body.innerText.length > 300, null, { timeout: 25000 });
 });
+await check('customer orders list loads', customer, '/account/orders', async (page) => {
+  await page.waitForFunction(() => /Orders/.test(document.body.innerText) && !/couldn.t load your orders/i.test(document.body.innerText), null, { timeout: 25000 });
+});
 await check('customer membership loads', customer, '/account/membership', async (page) => {
   await page.waitForFunction(() => /points/i.test(document.body.innerText), null, { timeout: 25000 });
 });

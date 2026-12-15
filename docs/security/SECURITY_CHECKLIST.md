@@ -44,7 +44,7 @@ Scope: first-release codebase at the time of handoff. Status values: **Done**, *
 | Secure file handling | Done | Slips: in-memory upload, 4 MB limit, magic-byte validation (PNG/JPEG/WebP/PDF), random logical name, original filename only used as a sanitised download label, bytes stored in `payments.slip_data` (`bytea`), private streaming endpoint with ownership/role check, `nosniff`, `private, no-store`. Slips are never written to a web-served path or executed. Not virus-scanned. |
 | Sensitive data in frontend bundle | Done | Only `NUXT_PUBLIC_*` config reaches the client; JWT secret, DB/Redis URLs and sandbox config stay server-side. |
 | Secrets in git | Done | `.env`, `.env.*`, `.netlify`, function build output and staging output are ignored; `.env.example` has development-only placeholders. Production secrets live in Netlify environment variables (not in `netlify.toml`); the Neon connection string is stored only in Netlify and the Vercel integration. No real credentials are in the repository. |
-| Dependency hygiene | Partial | Lockfile committed; no automated `pnpm audit`/Dependabot gate in CI. |
+| Dependency hygiene | Partial | Lockfile committed; `zod` upgraded to 4.6.6 (high advisory GHSA-mrhx-c7xc-m3w5 fixed). Manual `pnpm audit --prod` on 15 Dec 2026 still reports 21 high, 14 moderate and 3 low advisories: Nuxt 3.21.11 server/dev advisories fixed only in Nuxt 4.6.x, and `tar` 7.5.24 inside the Nuxt build chain (`@vercel/nft > @mapbox/node-pre-gyp`). No automated `pnpm audit`/Dependabot gate in CI. The hosted site is static SPA + functions, so no Nitro server is exposed there. |
 
 ## Input validation and error handling
 
@@ -81,6 +81,7 @@ Scope: first-release codebase at the time of handoff. Status values: **Done**, *
 | Health / readiness | Done | `/health` liveness; `/health/ready` checks PostgreSQL and optional Redis (hosted readiness returns `database: up`, `redis: disabled`). |
 | Maintenance endpoint protection | Done | `POST /api/v1/internal/maintenance` returns 401 unless `x-maintenance-secret` matches `MAINTENANCE_SECRET` using a length-checked `timingSafeEqual`; empty secret disables the endpoint. Tested in API integration tests and against the hosted deployment. |
 | Database transport security | Done | Neon connections use TLS with certificate verification (`rejectUnauthorized: true`); the hosted `DATABASE_URL` uses Neon's pooled endpoint. |
+| Dependency and live-site audit evidence | Done (point-in-time) | `e2e/scripts/audit-live.mjs` on 15 Dec 2026: badge/HUD absent, CSRF 401/403 checks, cookie flags, CORS allow/reject, customer/staff admin 403, 64 internal links, 51 pages with zero console/page/API errors. Detailed in `docs/testing/LIVE_AUDIT.md`. |
 | Error monitoring / alerting | Not implemented | Logs go to stdout/stderr (Netlify function logs) only; no Sentry/OpenTelemetry integration. |
 | Backups | Partial | Documented procedures in `BACKUP_RESTORE.md`; Neon's built-in history and a manual dump were used, but no automated backup job or restore drill is configured. |
 | TLS | Partial | Netlify provides HTTPS and HSTS on `serein-studio.netlify.app`; production cookie mode is on. Self-hosted deployments must terminate TLS at a reverse proxy and set `COOKIE_SECURE=true`; Compose serves plain HTTP for local use only. |
