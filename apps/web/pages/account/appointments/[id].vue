@@ -8,6 +8,8 @@ const router = useRouter();
 const api = useApi();
 const fmt = useFormat();
 const toast = useToast();
+const runtime = useRuntimeConfig();
+const { data: business } = await useSiteBusiness();
 
 const id = computed(() => String(route.params.id));
 const { data: appointment, pending, error, refresh } = await useAsyncData(
@@ -144,6 +146,60 @@ async function submitCancel(): Promise<void> {
   }
 }
 
+function icsEscape(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+}
+
+function icsUtc(date: Date): string {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function addToCalendar(): void {
+  const appt = appointment.value;
+  if (!appt) return;
+  const site = String(runtime.public.siteUrl ?? '').replace(/\/$/, '');
+  const location = business.value ? `${business.value.name}, ${business.value.address}` : 'SEREIN Studio, Bangkok';
+  const description = [
+    `Appointment ${appt.appointmentNumber}`,
+    `Treatment: ${appt.serviceName}`,
+    `Practitioner: ${appt.staffName}`,
+    site ? `Manage booking: ${site}/account/appointments/${appt.id}` : '',
+  ].filter(Boolean).join('\n');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//SEREIN Studio//Booking//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${appt.id}@serein-studio`,
+    `DTSTAMP:${icsUtc(new Date())}`,
+    `DTSTART:${icsUtc(new Date(appt.startAt))}`,
+    `DTEND:${icsUtc(new Date(appt.endAt))}`,
+    `SUMMARY:${icsEscape(`SEREIN: ${appt.serviceName}`)}`,
+    `LOCATION:${icsEscape(location)}`,
+    `DESCRIPTION:${icsEscape(description)}`,
+    'STATUS:CONFIRMED',
+    'BEGIN:VALARM',
+    'TRIGGER:-PT60M',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:SEREIN appointment reminder',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `serein-${appt.appointmentNumber}.ics`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  toast.success('Calendar file downloaded', 'Open the .ics file to add this visit to your calendar.');
+}
+
 async function copyNumber(): Promise<void> {
   if (!appointment.value) return;
   try {
@@ -161,7 +217,17 @@ useHead({ title: computed(() => (appointment.value ? `Appointment ${appointment.
   <div>
     <div class="flex between items-center wrap-flex gap-12" style="margin-bottom: 18px">
       <NuxtLink to="/account/appointments" class="btn-link"><UiIcon name="arrow-left" :size="15" /> All appointments</NuxtLink>
-      <button type="button" class="btn btn-ghost btn-sm" @click="refreshStatus"><UiIcon name="refresh" :size="14" /> Refresh status</button>
+      <div class="flex gap-8 items-center wrap-flex">
+        <button
+          v-if="appointment && !['CANCELLED', 'EXPIRED', 'COMPLETED', 'NO_SHOW'].includes(appointment.status)"
+          type="button"
+          class="btn btn-ghost btn-sm"
+          @click="addToCalendar"
+        >
+          <UiIcon name="calendar" :size="14" /> Add to calendar
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" @click="refreshStatus"><UiIcon name="refresh" :size="14" /> Refresh status</button>
+      </div>
     </div>
 
     <div v-if="pending && !appointment" class="loading-block panel"><span class="spinner" /> Loading appointment…</div>

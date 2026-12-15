@@ -87,7 +87,7 @@ watch(selectedId, () => {
 await loadDetail();
 
 function toMinutes(value: string): number {
-  const [hours, minutes] = value.split(':').map(Number);
+  const [hours = 0, minutes = 0] = value.split(':').map(Number);
   return hours * 60 + minutes;
 }
 
@@ -216,7 +216,7 @@ useHead({ title: 'Schedules' });
         <h2 style="font-family: var(--sans); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding: 8px 10px 6px">Practitioners</h2>
         <div class="staff-pick-list">
           <button v-for="member in staff" :key="member.id" type="button" class="staff-pick" :class="{ active: selectedId === member.id }" @click="selectedId = member.id">
-            <span class="staff-avatar" :style="{ background: member.color, width: '28px', height: '28px', fontSize: '13px' }">{{ fmt.initials(member.displayName) }}</span>
+            <span class="staff-avatar" :style="{ borderColor: member.color, width: '28px', height: '28px', fontSize: '13px' }">{{ fmt.initials(member.displayName) }}</span>
             <span class="grow"><strong style="display: block; font-weight: 500">{{ member.displayName }}</strong><small class="hint">{{ member.title }}</small></span>
           </button>
         </div>

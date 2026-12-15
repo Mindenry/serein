@@ -57,7 +57,7 @@ async function loadAddresses(): Promise<void> {
     addresses.value = result;
     if (result.length > 0) {
       addressMode.value = 'saved';
-      selectedAddressId.value = result.find((address) => address.isDefault)?.id ?? result[0].id;
+      selectedAddressId.value = result.find((address) => address.isDefault)?.id ?? result[0]?.id ?? '';
     }
   } catch {
     addresses.value = [];

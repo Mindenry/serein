@@ -129,7 +129,7 @@ useHead({ title: 'Staff' });
     <div v-else class="admin-kpi-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
       <article v-for="member in staff" :key="member.id" class="admin-card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
         <div class="flex gap-12 items-center">
-          <span class="staff-avatar" :style="{ background: member.color, width: '44px', height: '44px', fontSize: '19px' }">{{ fmt.initials(member.displayName) }}</span>
+          <span class="staff-avatar" :style="{ borderColor: member.color, width: '44px', height: '44px', fontSize: '19px' }">{{ fmt.initials(member.displayName) }}</span>
           <div class="grow">
             <strong style="display: block; font-size: 14px; font-weight: 600">{{ member.displayName }}</strong>
             <span class="hint">{{ member.title }}</span>

@@ -183,8 +183,10 @@ watch(
 );
 
 function pickTime(time: string, slots: AvailabilitySlot[]): void {
+  const first = slots[0];
+  if (!first) return;
   selectedGroupKey.value = time;
-  selectedSlot.value = staffChoice.value === 'any' ? slots[0] : slots.find((slot) => slot.staffId === staffChoice.value) ?? slots[0];
+  selectedSlot.value = staffChoice.value === 'any' ? first : slots.find((slot) => slot.staffId === staffChoice.value) ?? first;
 }
 
 async function fetchQuote(): Promise<void> {
@@ -380,7 +382,7 @@ useHead({ title: 'Book a treatment' });
               <p>{{ selectedService?.name }} · {{ selectedService?.durationMinutes }} minutes. Choose a specific practitioner or let us match you with the right person.</p>
               <div class="staff-picker" role="radiogroup" aria-labelledby="step-staff-title">
                 <button type="button" role="radio" class="staff-option" :class="{ active: staffChoice === 'any' }" :aria-checked="staffChoice === 'any'" @click="selectStaff('any')">
-                  <span class="staff-avatar" style="background: var(--bronze)">S</span>
+                  <span class="staff-avatar">S</span>
                   <span><strong>Any available practitioner</strong><small>We'll assign the best match for your time.</small></span>
                 </button>
                 <button
@@ -393,7 +395,7 @@ useHead({ title: 'Book a treatment' });
                   :aria-checked="staffChoice === member.id"
                   @click="selectStaff(member.id)"
                 >
-                  <span class="staff-avatar" :style="{ background: member.color }">{{ fmt.initials(member.displayName) }}</span>
+                  <span class="staff-avatar" :style="{ borderColor: member.color }">{{ fmt.initials(member.displayName) }}</span>
                   <span><strong>{{ member.displayName }}</strong><small>{{ member.title }}</small></span>
                 </button>
               </div>
@@ -447,7 +449,7 @@ useHead({ title: 'Book a treatment' });
                     @click="pickTime(group.time, group.slots)"
                   >
                     {{ group.time }}
-                    <span v-if="staffChoice === 'any' && group.slots.length === 1" style="font-size: 11px; opacity: 0.7"> · {{ group.slots[0].staffName.split(' ')[0] }}</span>
+                    <span v-if="staffChoice === 'any' && group.slots.length === 1" style="font-size: 11px; opacity: 0.7"> · {{ group.slots[0]?.staffName?.split(' ')[0] }}</span>
                   </button>
                 </div>
                 <p v-if="selectedSlot" class="hint" style="margin-top: 12px">

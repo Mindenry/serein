@@ -138,3 +138,15 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -f infra/docker/Dockerfile.api -t serein-api:ci .
+
+      - name: Build web image
+        run: docker build -f infra/docker/Dockerfile.web -t serein-web:ci .

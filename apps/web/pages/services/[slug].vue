@@ -95,7 +95,7 @@ useSeoMeta({
                 <span class="label">Your practitioners</span>
                 <div class="flex gap-12 wrap-flex" style="margin-top: 10px">
                   <div v-for="member in service.detail.staff" :key="member.id" class="flex items-center gap-8">
-                    <span class="staff-avatar" :style="{ background: member.color, width: '30px', height: '30px', fontSize: '14px' }">{{ fmt.initials(member.displayName) }}</span>
+                    <span class="staff-avatar" :style="{ borderColor: member.color, width: '30px', height: '30px', fontSize: '14px' }">{{ fmt.initials(member.displayName) }}</span>
                     <span style="font-size: 12.5px; line-height: 1.3"><strong style="display: block; font-weight: 500">{{ member.displayName }}</strong><span class="muted">{{ member.title }}</span></span>
                   </div>
                 </div>

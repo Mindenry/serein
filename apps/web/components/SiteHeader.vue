@@ -39,7 +39,7 @@ function isActive(to: string): boolean {
   <div v-if="business?.settings?.announcement" class="announcement">{{ business.settings.announcement }}</div>
   <header class="site-header">
     <div class="wrap site-header-inner">
-      <NuxtLink to="/" class="brand" aria-label="SEREIN home">
+      <NuxtLink to="/" class="brand">
         SEREIN
         <small>Beauty &amp; Wellness</small>
       </NuxtLink>

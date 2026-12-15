@@ -179,13 +179,13 @@ export function bangkokDateString(date = new Date()): string {
 }
 
 export function addDaysToDateString(dateString: string, days: number): string {
-  const [year, month, day] = dateString.split('-').map(Number);
+  const [year = 1970, month = 1, day = 1] = dateString.split('-').map(Number);
   const utc = new Date(Date.UTC(year, month - 1, day + days));
   return `${utc.getUTCFullYear()}-${String(utc.getUTCMonth() + 1).padStart(2, '0')}-${String(utc.getUTCDate()).padStart(2, '0')}`;
 }
 
 export function dayOfWeekForDateString(dateString: string): number {
-  const [year, month, day] = dateString.split('-').map(Number);
+  const [year = 1970, month = 1, day = 1] = dateString.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 

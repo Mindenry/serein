@@ -49,8 +49,8 @@ async function auditPage(context, path, options = {}) {
     if (msg.type() !== 'error') return;
     const text = msg.text();
     if (/401 \(Unauthorized\)|Failed to load resource: the server responded with a status of 401/.test(text)) return;
-    // The intentional unknown-route probe logs Nuxt's Page not found error; handled separately below.
-    if (label === 'unknown route' && /Page not found/.test(text)) return;
+    // The intentional unknown-route probe logs Nuxt's not-found error; handled separately below.
+    if (label === 'unknown route' && /Page not found|NUXT_E1005/i.test(text)) return;
     consoleErrors.push(text.slice(0, 240));
   });
   page.on('response', (res) => {
@@ -84,7 +84,7 @@ async function auditPage(context, path, options = {}) {
     const metaDesc = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
     const title = document.title;
     const bodyText = text(document.body);
-    const nameOf = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || text(el) || '').trim();
+    const nameOf = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || text(el) || el.querySelector('img[alt]')?.getAttribute('alt') || '').trim();
     const unnamedButtons = Array.from(document.querySelectorAll('button')).filter((b) => b.offsetParent !== null && !nameOf(b)).length;
     const unnamedLinks = Array.from(document.querySelectorAll('a[href]')).filter((a) => a.offsetParent !== null && !nameOf(a)).length;
     const inputsWithoutLabel = Array.from(document.querySelectorAll('input:not([type="hidden"]), select, textarea')).filter((el) => {
@@ -198,7 +198,10 @@ const homeRes = await publicApi.get(`${base}/`);
 for (const [header, needle] of [['x-frame-options', 'DENY'], ['x-content-type-options', 'nosniff'], ['referrer-policy', 'strict-origin'], ['permissions-policy', 'camera=()'], ['strict-transport-security', 'max-age=']]) {
   const value = homeRes.headers()[header] ?? '';
   check(`static header ${header}`, value.toLowerCase().includes(needle.toLowerCase()), value);
-  if (header === 'permissions-policy') check('no content-security-policy (documented gap)', !homeRes.headers()['content-security-policy'], 'CSP absent');
+  if (header === 'permissions-policy') {
+    const csp = homeRes.headers()['content-security-policy'] ?? '';
+    check('static Content-Security-Policy restricts scripts and framing', /default-src 'self'/.test(csp) && /frame-ancestors 'none'/.test(csp) && /object-src 'none'/.test(csp), csp.slice(0, 120));
+  }
 }
 const healthRes = await publicApi.get(`${base}/api/v1/health`);
 for (const header of ['x-powered-by']) check(`function omits ${header}`, !healthRes.headers()[header], String(healthRes.headers()[header] ?? 'absent'));

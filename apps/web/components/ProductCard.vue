@@ -7,7 +7,7 @@ const fmt = useFormat();
 
 <template>
   <article class="product-card">
-    <NuxtLink :to="`/shop/${props.product.slug}`" class="product-media" :aria-label="props.product.name">
+    <NuxtLink :to="`/shop/${props.product.slug}`" class="product-media">
       <img
         :src="props.product.imageUrl || '/images/products/serum.jpg'"
         :alt="props.product.name"

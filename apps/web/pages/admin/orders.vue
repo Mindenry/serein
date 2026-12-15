@@ -182,10 +182,10 @@ function addressLines(): string[] {
   const address = detail.value?.shippingAddress;
   if (!address) return [];
   return [
-    address.recipientName,
-    `${address.line1}${address.line2 ? `, ${address.line2}` : ''}`,
-    `${address.subdistrict}, ${address.district}, ${address.province} ${address.postalCode}`,
-    address.phone,
+    address.recipientName ?? '',
+    `${address.line1 ?? ''}${address.line2 ? `, ${address.line2}` : ''}`,
+    `${address.subdistrict ?? ''}, ${address.district ?? ''}, ${address.province ?? ''} ${address.postalCode ?? ''}`,
+    address.phone ?? '',
   ];
 }
 

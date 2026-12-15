@@ -223,7 +223,7 @@ async function copyCode(code: string): Promise<void> {
           </div>
           <div v-if="data.testimonials.length" class="testimonial-grid">
             <figure v-for="review in data.testimonials" :key="review.id" class="testimonial">
-              <div class="testimonial-stars" :aria-label="`${review.rating} out of 5`">
+              <div class="testimonial-stars" role="img" :aria-label="`${review.rating} out of 5`">
                 <UiIcon v-for="n in review.rating" :key="n" name="star" :size="13" />
               </div>
               <blockquote>“{{ review.quote }}”</blockquote>

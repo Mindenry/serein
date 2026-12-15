@@ -1,5 +1,7 @@
 # SEREIN
 
+[![CI](https://github.com/Mindenry/serein/actions/workflows/ci.yml/badge.svg)](https://github.com/Mindenry/serein/actions/workflows/ci.yml) [![Live demo](https://img.shields.io/badge/live-serein--studio.netlify.app-294C3D)](https://serein-studio.netlify.app)
+
 SEREIN is a working demo of a booking and online shop for a small beauty and wellness studio. Customers can browse treatments and products, book a time with a practitioner, upload a deposit slip, order for pickup or delivery, and keep track of points, rewards and past visits. Practitioners get a rota and their own appointments; reception, managers and owners get the calendar, payments, orders, stock, promotions and reports.
 
 All people, orders, appointments, reviews and slips in the seed are made up. Payments go through a sandbox provider marked `DEMO / SANDBOX`, so no real money moves. Do not upload real slips or personal data.
@@ -36,7 +38,7 @@ Payments and deposits: one `PaymentProvider` interface and a single sandbox impl
 
 Slips are stored in PostgreSQL as `bytea` and served through an authorised endpoint. That keeps the API stateless, which the serverless deployment needs.
 
-Accounts and loyalty: registration, login, logout everywhere, password change, addresses, notifications and history. Members earn points on completed orders and services, move through Member, Silver and Gold tiers, and redeem rewards for single-use coupons. Points are not given for unpaid, cancelled or refunded orders.
+Accounts and loyalty: registration, login, logout everywhere, password change, addresses, notifications and history. Members earn points on completed orders and services, move through Member, Silver and Gold tiers, and redeem rewards for single-use coupons. Points are not given for unpaid, cancelled or refunded orders. Upcoming appointments can be added to a phone or desktop calendar as an `.ics` file from the appointment page.
 
 Staff and admin: practitioner profiles, services, weekly hours, breaks and leave requests. The staff portal at `/staff` only shows that practitioner's own work. The admin side covers the dashboard, week calendar, appointments, orders, customers, catalogue, inventory movements, suppliers, payments, promotions, rewards, reports, settings, testimonials, the contact inbox and audit logs. Reports cover revenue, product sales, service sales, staff performance, appointments, customers and inventory, with CSV export. Net revenue is captured payments approved in range minus completed refunds in range; completed service value is shown separately because most treatment balances are paid at the studio.
 
@@ -47,7 +49,7 @@ Platform: six roles with a permission matrix enforced by API guards, Zod validat
 | Part | Choice |
 | --- | --- |
 | Monorepo | pnpm workspaces and Turborepo |
-| Web | Nuxt 3.21, Vue 3 and TypeScript; hand-written CSS; self-hosted Instrument Serif, IBM Plex Sans and IBM Plex Sans Thai |
+| Web | Nuxt 4.7, Vue 3 and TypeScript; hand-written CSS; self-hosted Instrument Serif, IBM Plex Sans and IBM Plex Sans Thai |
 | API | NestJS 11 and TypeScript, Swagger at `/api/docs` on local and Docker builds |
 | Database | PostgreSQL 18 with Drizzle SQL migrations (`decimal(12,2)`, `timestamptz`, `jsonb`, `bytea`) |
 | Cache and jobs | Optional Redis 7 with ioredis and BullMQ. On Netlify, a scheduled function calls the maintenance endpoint instead |
@@ -139,6 +141,7 @@ Checks against the deployed site:
 E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts
 node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app
 node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app
+node e2e/scripts/axe-audit.mjs https://serein-studio.netlify.app
 ```
 
 Results from the last run on 15 December 2026:
@@ -152,7 +155,9 @@ Results from the last run on 15 December 2026:
 | Deployed Playwright journeys | 2 of 2 passed |
 | Remote smoke | 13 of 13 checks passed |
 | Live audit | 51 pages, 48 checks and 64 links passed; one low note for the SPA soft 404 |
-| `docker compose config` | valid; images not built or run here |
+| axe-core scan | 22 pages, 0 WCAG A/AA violations |
+| `pnpm audit --prod` | 0 vulnerabilities |
+| `docker compose config` | valid; Docker images build in CI |
 
 The audit script and the report behind those numbers are described in [docs/testing/LIVE_AUDIT.md](docs/testing/LIVE_AUDIT.md). Test strategy and history are in [docs/testing/TEST_STRATEGY.md](docs/testing/TEST_STRATEGY.md) and [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md).
 
@@ -168,6 +173,7 @@ The live site runs at <https://serein-studio.netlify.app>. It is set up as follo
 - Scheduled work: `ENABLE_JOBS=false` and no Redis. A second function, `maintenance`, runs every five minutes and calls `POST /api/v1/internal/maintenance` with `x-maintenance-secret`. It expires stale holds, expires unpaid appointments, sends 24 hour reminders and expires loyalty points.
 - Passwords: Argon2id through `hash-wasm`, so the function bundle has no native module.
 - Netlify's free tier adds a "Powered by Netlify" HUD iframe and script. I turned it off with the site setting `built_with_badge_enabled=false`; the live audit checks that no badge iframe, HUD script or branding text is present.
+- Static responses send a Content-Security-Policy, framing and MIME sniffing headers. The shell also carries Open Graph and Twitter card tags with a 1200x630 `og-image.jpg`, so shared links show a proper preview.
 
 To deploy from a machine that has run `npx netlify-cli login`:
 
@@ -189,8 +195,7 @@ Other ways to run it are covered in [docs/operations/DEPLOYMENT.md](docs/operati
 - Serverless limits apply: cold starts, a 6 MB function payload (the slip limit is 4 MB), in-memory rate limits per instance, no Redis cache, and maintenance that can run up to five minutes late.
 - The schema has `business_id` and `branch_id`, but the UI manages one branch. The interface is English only; Thai fonts are bundled.
 - There is no VAT engine, shipping carrier integration, POS integration or gift cards. Remaining treatment balances are marked settled offline when a service is completed.
-- `pnpm audit --prod` still reports 21 high, 14 moderate and 3 low advisories. They are Nuxt 3.21.11 server/dev issues fixed in Nuxt 4.6.x and `tar` 7.5.24 inside the Nuxt build chain. Zod is already on 4.6.6. No CSP is set on static or function responses.
-- The hosted database and hosting both use free tiers with manual backup dumps. Docker images were not built or run on this machine, and accessibility has only been checked with simple automated heuristics, not axe or a screen reader. No load test has been run.
+- The hosted database and hosting both use free tiers with manual backup dumps. Docker images build in CI but were not run as containers on this machine. Accessibility has an automated axe scan (0 WCAG A/AA violations across 22 pages) but no manual screen-reader pass, and no load test has been run.
 
 [docs/product/REQUIREMENTS.md](docs/product/REQUIREMENTS.md#remaining-work-before-commercial-launch) lists the work needed before taking real bookings and money.
 

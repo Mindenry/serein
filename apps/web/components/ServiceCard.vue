@@ -7,7 +7,7 @@ const fmt = useFormat();
 
 <template>
   <article class="service-card">
-    <NuxtLink :to="`/services/${props.service.slug}`" class="service-media" :aria-label="props.service.name">
+    <NuxtLink :to="`/services/${props.service.slug}`" class="service-media">
       <img :src="props.service.imageUrl || '/images/services/facial.jpg'" :alt="props.service.name" loading="lazy" width="800" height="600" />
     </NuxtLink>
     <div class="service-body">

@@ -5,15 +5,15 @@
   --bg: #f7f5f0;
   --surface: #ffffff;
   --ink: #252923;
-  --muted: #6d7167;
-  --muted-soft: #8f9289;
+  --muted: #5c6057;
+  --muted-soft: #62665c;
   --forest: #294c3d;
   --forest-deep: #1d382c;
   --forest-soft: #e7ede8;
   --sage: #a8b5a0;
   --sage-soft: #edf0e9;
-  --bronze: #b18a61;
-  --bronze-deep: #8f6d48;
+  --bronze: #8a6842;
+  --bronze-deep: #6f512f;
   --bronze-soft: #f3ece2;
   --dark: #171d19;
   --dark-soft: #222b25;
@@ -2262,6 +2262,9 @@ dialog.modal[open] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  background: var(--forest);
+  border: 2px solid transparent;
+  box-sizing: border-box;
   color: #fff;
   font-family: var(--serif);
   font-size: 17px;
@@ -3705,8 +3708,9 @@ dialog.modal[open] {
 .calendar-event.cancelled,
 .calendar-event.expired,
 .calendar-event.no_show {
-  opacity: 0.55;
+  background: #f1efea;
   border-left-color: var(--muted-soft);
+  color: var(--muted);
 }
 .week-nav {
   display: flex;

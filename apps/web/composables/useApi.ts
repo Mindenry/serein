@@ -39,7 +39,7 @@ function normalizeError(error: unknown): ApiRequestError {
 function readCsrfCookie(): string | null {
   if (import.meta.client) {
     const match = document.cookie.match(/(?:^|; )serein_csrf=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : null;
+    return match?.[1] ? decodeURIComponent(match[1]) : null;
   }
   return useCookie<string | null>('serein_csrf').value ?? null;
 }

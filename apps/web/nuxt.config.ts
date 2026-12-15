@@ -1,3 +1,8 @@
+const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const defaultTitle = 'SEREIN | Beauty & wellness studio in Bangkok';
+const defaultDescription =
+  'SEREIN is a premium beauty and wellness studio in Bangkok offering considered facial, massage and body rituals, plus a curated collection of skincare and home rituals.';
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
@@ -24,13 +29,21 @@ export default defineNuxtConfig({
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#F7F5F0' },
-        {
-          name: 'description',
-          content:
-            'SEREIN is a premium beauty and wellness studio in Bangkok offering considered facial, massage and body rituals, plus a curated collection of skincare and home rituals.',
-        },
+        { name: 'description', content: defaultDescription },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'SEREIN' },
+        { property: 'og:locale', content: 'en_US' },
+        { property: 'og:title', content: defaultTitle },
+        { property: 'og:description', content: defaultDescription },
+        { property: 'og:url', content: siteUrl },
+        { property: 'og:image', content: `${siteUrl}/og-image.jpg` },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: 'SEREIN storefront and studio imagery' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: defaultTitle },
+        { name: 'twitter:description', content: defaultDescription },
+        { name: 'twitter:image', content: `${siteUrl}/og-image.jpg` },
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
