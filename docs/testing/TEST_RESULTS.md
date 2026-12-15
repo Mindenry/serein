@@ -21,6 +21,7 @@ All results below come from commands actually executed in this environment on th
 | Maintenance endpoint | `POST /api/v1/internal/maintenance` | **200** with the configured secret (`expiredHolds`, `expiredAppointments`, `remindersSent`, `expiredPoints`, `durationMs`); **401** without it. |
 | Production build | `pnpm build` | **Passed** — 4 builds successful (shared, types, api, web). |
 | Netlify build + deploy | `NETLIFY_SITE_ID=… pnpm deploy:netlify` | **Passed** — SPA, API function and maintenance function uploaded; deploy live at the production URL. |
+| GitHub Actions CI | `verify` job on `Mindenry/serein` run `49551151802` | **Passed** — PostgreSQL 18 and Redis service containers, builds, Netlify bundle, migrate/seed, lint, typecheck, Playwright Chromium install, 47 tests including local E2E. The first run failed because Turbo strips job env vars from task processes; the workflow now writes `.env` from the job environment before tests. |
 | Compose validation | `docker compose -f infra/docker/docker-compose.yml config --quiet` | **Valid** (PostgreSQL 18 + Redis + API + web; images not built). |
 
 ## Platform change: MySQL 8.4 → PostgreSQL 18
@@ -122,7 +123,7 @@ Run with `e2e/playwright.remote.config.ts` (no local web servers; base URL `http
 ## Not verified in this environment
 
 - **Docker image builds and container runtime** — Docker Desktop repeatedly exited on this Windows host, so `docker compose config` was validated but `docker compose build/up` was not executed. The Dockerfiles follow the same pnpm install/build steps that passed locally.
-- **GitHub Actions CI run** — workflow updated for PostgreSQL and Netlify builds; it has not been executed on GitHub from this environment.
+- **Docker in CI** — the GitHub Actions workflow validates builds and tests on the runner, but it does not build or publish the Docker images.
 - **Load/performance testing** — serverless cold starts were observed informally (1–3 s) but no load test or latency budget was measured.
 - **Screen-reader automation and axe** — not run; WCAG 2.2 AA remains a target, not a certified result.
 - **Live payment gateway, email/SMS delivery** — not implemented (sandbox provider and in-app notifications only).

@@ -7,7 +7,7 @@
 
 ## Result in one paragraph
 
-The deployed demo is functional end to end and all automated checks in this audit pass. The audit found and fixed five issues: Netlify was injecting its free-plan "Powered by Netlify" HUD badge, the customer **Orders** page called a nonexistent endpoint (`/me/orders`) and rendered an error, `/robots.txt` and `/sitemap.xml` returned the SPA HTML instead of real files, `zod` 3.25.76 carried a high-severity advisory, and the earlier Netlify CLI deploy path issue. What remains is a documented set of non-demo gaps (SPA soft 404, dependency advisories in Nuxt/tar build tooling, no CSP, sandbox payments, no email/SMS, no multi-branch, Thai strings not localized, Docker images not built, CI not run on GitHub). See [Remaining gaps](#remaining-gaps-not-blocking-the-demo).
+The deployed demo is functional end to end and all automated checks in this audit pass. The audit found and fixed six issues: Netlify was injecting its free-plan "Powered by Netlify" HUD badge, the customer **Orders** page called a nonexistent endpoint (`/me/orders`) and rendered an error, `/robots.txt` and `/sitemap.xml` returned the SPA HTML instead of real files, `zod` 3.25.76 carried a high-severity advisory, the earlier Netlify CLI deploy path issue, and the first GitHub Actions run failed because Turbo filtered test environment variables out of child tasks (the workflow now writes the repo-root `.env`; run `49551151802` passed). What remains is a documented set of non-demo gaps (SPA soft 404, dependency advisories in Nuxt/tar build tooling, no CSP, sandbox payments, no email/SMS, no multi-branch, Thai strings not localized, Docker images not built). See [Remaining gaps](#remaining-gaps-not-blocking-the-demo).
 
 ## What was checked and the evidence
 
@@ -62,6 +62,7 @@ Script: `node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app` (rea
 | `pnpm typecheck` | 6 Turbo tasks passed |
 | `pnpm test -- --force` | **47 tests passed**: shared 7, web 5, API 33, Playwright 2 |
 | `pnpm build:netlify` + `pnpm deploy:netlify` | SPA + `api` function + `maintenance` function deployed |
+| GitHub Actions `verify` job (run `49551151802`) | Passed: install, PostgreSQL/Redis services, test database, builds, Netlify bundle, migrate/seed, lint, typecheck, Playwright install, tests/E2E |
 | `docker compose -f infra/docker/docker-compose.yml config --quiet` | Valid |
 
 ### 5. Dependencies (`pnpm audit --prod`)
@@ -93,7 +94,7 @@ Before this pass: 39 advisories (22 high, 14 moderate, 3 low). After upgrading `
 | Payments | Sandbox-only provider, no real gateway or webhook verification. | Expected for this demo; implement a live `PaymentProvider` and reconciliation before charging money. |
 | Notifications | In-app only; no email/SMS delivery. | Integrate an email/SMS provider and move reminders to it. |
 | Product scope | Single branch, English-only UI (Thai fonts bundled), no VAT/tax engine, shipping carrier integration, POS or gift cards. | Listed as remaining work in `docs/product/REQUIREMENTS.md`. |
-| Operations | Docker images not built or run on this host (Compose config validates); GitHub Actions not run on GitHub; the Netlify scheduled function's automatic cron firing was not observed in logs (the endpoint it calls was verified manually); no load test or axe/screen-reader audit; Neon and Netlify free plans. | Build images/run CI on a runner, observe one scheduled run in Netlify logs, load-test, run an accessibility audit, and move to paid infrastructure before real customer data. |
+| Operations | Docker images not built or run on this host (Compose config validates); the Netlify scheduled function's automatic cron firing was not observed in logs (the endpoint it calls was verified manually); no load test or axe/screen-reader audit; Neon and Netlify free plans. GitHub Actions CI passes (run `49551151802`, with PostgreSQL 18 and Redis service containers, including E2E). | Build images, observe one scheduled run in Netlify logs, load-test, run an accessibility audit, and move to paid infrastructure before real customer data. |
 | Accessibility | Automated heuristic checks only (headings, labels, accessible names, alt attributes, overflow); no axe-core, keyboard-only or screen-reader pass. | Run a formal WCAG 2.2 AA audit. |
 | Database | Free Neon plan; backups are manual dumps; no PITR/SLA. | Move to a paid plan with verified backups/PITR before launch. |
 

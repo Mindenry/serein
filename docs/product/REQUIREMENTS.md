@@ -134,7 +134,7 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | FR-63 | Deterministic seed and guarded destructive reset | Done | Fixed IDs and relative dates; reset requires `--yes` and refuses production. On Neon the seed was restored from a local dump. |
 | FR-64 | Structured logging, validation, rate limiting, Helmet, CORS allow-list, consistent error envelope | Done | See `docs/security/SECURITY_CHECKLIST.md`. Rate limits are in-memory per process/function instance. |
 | FR-65 | Netlify deployment | Done | Live at <https://serein-studio.netlify.app>: static SPA, single API function on `/api/*`, scheduled maintenance function, Neon PostgreSQL via Vercel Marketplace; Netlify badge disabled; full E2E (2/2), smoke (13/13) and live audit (51 pages, 48 checks, 64 links) passed against the deployment. |
-| FR-66 | Dockerfiles, Compose and GitHub Actions workflow | Partial | Postgres-based Dockerfiles, Compose (`config` valid) and updated CI workflow provided; images were not built or run on the build host and CI has not run on GitHub. |
+| FR-66 | Dockerfiles, Compose and GitHub Actions workflow | Partial | Postgres-based Dockerfiles and Compose (`config` valid) are provided; GitHub Actions passed on GitHub on 15 Dec 2026 (run `49551151802`, including PostgreSQL/Redis services and E2E). Docker images were not built or run on the build host and CI does not build them. |
 | FR-67 | OpenAPI documentation | Partial | Swagger UI/JSON at `/api/docs` locally and in Docker; disabled in the serverless bundle (`API_DOCS=false`). |
 | FR-68 | Required documentation set and screenshots | Done | README plus docs for architecture, decisions, database, ERD, API, testing, security, operations and product. |
 
@@ -184,7 +184,7 @@ Ordered by launch risk. Each item is outside the delivered sandbox build.
 9. **Tax and accounting.** Decide VAT handling, receipts and invoice numbering, and how offline balances are recorded if revenue reporting must reconcile with accounting.
 10. **Localization.** Thai interface strings for customers and staff if the studio serves Thai-speaking clients. The font stack already supports Thai.
 11. **Multi-branch operations.** Add branch selection, staff and inventory scoping per branch and consolidated reporting once a second location exists.
-12. **CI on a real runner.** Push the repository to GitHub, run the provided workflow (updated for PostgreSQL 18 and the Netlify bundle) and make lint, typecheck, tests and build required checks. A Netlify Git integration or deploy hook could replace the local `pnpm deploy:netlify` script for ongoing releases.
+12. **Release automation.** CI now passes on GitHub (run `49551151802`), but it does not build or publish Docker images. Add an image build/publish job if Docker is a deployment target, make the workflow a required check on `main`, and connect Netlify's Git integration or a deploy hook so pushes replace the manual `pnpm deploy:netlify` step.
 
 ## Confidence and open questions
 
