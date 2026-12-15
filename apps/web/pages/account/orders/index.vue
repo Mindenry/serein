@@ -11,7 +11,7 @@ const page = ref(1);
 
 const { data, pending, error, refresh } = await useAsyncData(
   'account:orders',
-  () => api.get<Paginated<OrderSummary>>('/me/orders', { page: page.value, limit: 10, status: status.value || undefined }),
+  () => api.get<Paginated<OrderSummary>>('/orders', { page: page.value, limit: 10, status: status.value || undefined }),
   { watch: [status, page] },
 );
 

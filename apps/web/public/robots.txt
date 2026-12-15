@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /staff
+Disallow: /api/
+Disallow: /checkout
+Disallow: /cart
+
+Sitemap: https://serein-studio.netlify.app/sitemap.xml
