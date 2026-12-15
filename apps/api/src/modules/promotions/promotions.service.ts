@@ -124,7 +124,7 @@ export class PromotionsService {
     } else if (query.status === 'inactive') conditions.push(eq(coupons.isActive, false));
     else if (query.status === 'expired') conditions.push(sql`${coupons.endsAt} < ${new Date()}`);
     const where = and(...conditions);
-    const refundedSql = sql<number>`(select count(*)::int from ${couponRedemptions} where ${couponRedemptions.couponId} = ${coupons.id})`;
+    const refundedSql = sql<number>`(select count(*)::int from coupon_redemptions cr where cr.coupon_id = coupons.id)`;
     const [rows, countRows] = await Promise.all([
       this.db
         .select({ coupon: coupons, redeemedCount: refundedSql })

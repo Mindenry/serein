@@ -13,21 +13,47 @@ All results below come from commands actually executed in this environment on th
 | --- | --- | --- |
 | Lint | `pnpm lint` | **Passed** — 6 Turbo tasks successful (shared, types, api, web + dependency builds), 0 errors. |
 | Typecheck | `pnpm typecheck` | **Passed** — 6 Turbo tasks successful. |
-| Local unit + integration + E2E | `pnpm test -- --force` | **Passed** — 6 Turbo tasks, **47 tests passed, 0 failed** (shared 7, web 5, API 33, Playwright 2). |
-| Production E2E | `E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts` | **Passed** — 2/2 full customer journeys against the deployed Netlify site and Neon database. |
+| Local unit + integration + E2E | `pnpm test -- --force` | **Passed** — 6 Turbo tasks, **49 tests passed, 0 failed** (shared 7, web 5, API 35 across 6 files, Playwright 2). |
+| Production E2E | `E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts` | **Passed** — 2/2 full customer journeys on the final deploy `6b215e5c1b55f412042ce2df` against the live site and Neon database. Neon was restored from the pristine seed dump afterwards. |
 | Live audit (final deploy) | `node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app` | **Passed** — 51 pages, 48/48 checks, 64/64 internal links return 200, zero page/console/API errors, zero broken images or unlabeled controls, no horizontal overflow on seven 390 px views. One low-severity note: SPA soft-404. Full report: [LIVE_AUDIT.md](LIVE_AUDIT.md). |
 | Production smoke | `node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app` | **Passed** — 13/13 read-only checks (public, owner/admin, customer including orders list, redirect for anonymous booking). |
 | Production readiness | `GET /api/v1/health/ready` | **200** `{"status":"ready","checks":{"database":"up","redis":"disabled"}}`. |
 | Maintenance endpoint | `POST /api/v1/internal/maintenance` | **200** with the configured secret (`expiredHolds`, `expiredAppointments`, `remindersSent`, `expiredPoints`, `durationMs`); **401** without it. |
 | Production build | `pnpm build` | **Passed** — 4 builds successful (shared, types, api, web). |
-| Netlify build + deploy | `NETLIFY_SITE_ID=… pnpm deploy:netlify` | **Passed** — SPA, API function and maintenance function uploaded; deploy live at the production URL. |
+| Netlify build + deploy | `NETLIFY_SITE_ID=… pnpm deploy:netlify` | **Passed** — SPA, API function and maintenance function uploaded; final deploy `6b215e5c1b55f412042ce2df` live at the production URL. |
 | Accessibility scan | `node e2e/scripts/axe-audit.mjs https://serein-studio.netlify.app` | **Passed** — 22 pages scanned with axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`), **0 violations**. Baseline before fixes was 41 serious violations. |
 | Dependency audit | `pnpm audit --prod` | **0 vulnerabilities** after Nuxt 4.7.1 and pnpm overrides `tar@^8.1.8`, `minimatch@^11.0.8`. |
 | Scheduled maintenance | Netlify function logs (`netlify logs --function maintenance`) | **Verified** — function fired every 5 minutes (e.g. 13:55, 14:00, 14:05, 14:10, 14:15 UTC) and logged HTTP 200 from the API each time. |
 | GitHub Actions CI | `verify` and `docker` jobs on `Mindenry/serein`, run `49562817119` | **Passed** — PostgreSQL 18 and Redis service containers, builds, Netlify bundle, migrate/seed, lint, typecheck, Playwright install, `.env`, 47 tests including E2E, plus Docker image builds for API and web. Earlier failure cause: Turbo strips job env vars from task processes; the workflow now writes `.env` from the job environment before tests. |
 | Compose validation | `docker compose -f infra/docker/docker-compose.yml config --quiet` | **Valid** (PostgreSQL 18 + Redis + API + web; images are built in CI, containers not started on this host). |
 
-## Platform change: MySQL 8.4 → PostgreSQL 18
+## Visual redesign pass (15 December 2026)
+
+The UI was rebuilt around the "Nocturne Botanica" direction (ADR-017). `apps/web/assets/css/atelier.css` is a new design layer loaded after `main.css`; the home page, header, footer and auth layout were rewritten and the account, booking, checkout, admin and staff screens were restyled through the shared tokens. `@fontsource/ibm-plex-mono` was added for data labels.
+
+Visual review found and fixed these defects:
+
+- Public product and service category counts returned `0` because Drizzle rendered correlated subqueries without table qualifiers in single-table queries. The queries in the public catalog, admin catalog and admin promotions list now use table-qualified raw SQL; `apps/api/test/catalog.spec.ts` asserts that category counts are non-zero and sum to the active totals.
+- Cart item rows kept the empty-state wrapper when the cart hydrated, leaving the bag squeezed into a centred panel. Both root branches in `cart.vue` now carry distinct keys, which fixes the production SPA render.
+- Mobile footer columns, stretched status badges, appointment detail rows, shop search-icon padding and the footer wordmark contrast were corrected during the same pass.
+- The mobile booking panel overflowed by 10 px at 390 px because a grid track could grow to its content width; the page grids now collapse to `minmax(0, 1fr)` and the overflow is gone.
+
+Final verification on deploy `6b215e5c1b55f412042ce2df`:
+
+| Check | Result |
+| --- | --- |
+| `pnpm lint` | Passed, 6 tasks. |
+| `pnpm typecheck` | Passed, 6 tasks. |
+| `pnpm test -- --force` | Passed, 49 tests (shared 7, web 5, API 35, Playwright 2). |
+| `pnpm build:netlify` | Passed; static SPA shell, API function and maintenance function produced and deployed. |
+| Remote Playwright journeys | 2/2 passed against the live deploy. |
+| Remote smoke | 13/13 read-only checks passed. |
+| Live audit | 51 pages, 48/48 checks, 64/64 links, one low note (SPA soft 404). |
+| axe-core scan | 22 pages, 0 WCAG A/AA violations. |
+| `pnpm audit --prod` | 0 vulnerabilities. |
+| Neon database | Restored from the pristine seed dump after the mutating remote journeys (48 users, 28 products, 12 services). |
+
+## Platform change: MySQL 8.4 to PostgreSQL 18
 
 The first implementation ran on MySQL 8.4 with `mysql2`. Netlify's free plan on the target account could not provision MySQL, Redis, Netlify DB or Netlify Server, and Netlify Database is PostgreSQL. To deliver a working hosted deployment, the data layer was ported to PostgreSQL 18:
 
@@ -62,7 +88,7 @@ The local 47-test suite and both remote E2E journeys were re-run after these fix
 ### `@serein/web` — 5 passed
 - Bangkok date arithmetic across month/year boundaries, weekday mapping, admin `datetime-local` → UTC, display formatting in `Asia/Bangkok`, money/status/initials formatting.
 
-## API integration tests — 33 passed (5 files)
+## API integration tests — 35 passed (6 files)
 
 ```
 ✓ test/auth.spec.ts     (9 tests)
@@ -70,8 +96,9 @@ The local 47-test suite and both remote E2E journeys were re-run after these fix
 ✓ test/commerce.spec.ts (4 tests)
 ✓ test/payments.spec.ts (4 tests)
 ✓ test/admin.spec.ts    (8 tests)
-Test Files  5 passed (5)
-Tests       33 passed (33)
+test/catalog.spec.ts  (2 tests)
+Test Files  6 passed (6)
+Tests       35 passed (35)
 Duration    ~7.8 s
 ```
 

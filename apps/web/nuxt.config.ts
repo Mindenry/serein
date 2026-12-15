@@ -19,7 +19,10 @@ export default defineNuxtConfig({
     '@fontsource/ibm-plex-sans-thai/400.css',
     '@fontsource/ibm-plex-sans-thai/500.css',
     '@fontsource/ibm-plex-sans-thai/600.css',
+    '@fontsource/ibm-plex-mono/400.css',
+    '@fontsource/ibm-plex-mono/500.css',
     '~/assets/css/main.css',
+    '~/assets/css/atelier.css',
   ],
   app: {
     head: {
@@ -28,7 +31,7 @@ export default defineNuxtConfig({
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'theme-color', content: '#F7F5F0' },
+        { name: 'theme-color', content: '#0c1712' },
         { name: 'description', content: defaultDescription },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'SEREIN' },

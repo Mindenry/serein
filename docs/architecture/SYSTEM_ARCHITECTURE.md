@@ -222,7 +222,7 @@ Redis cache: only public business info (`public:business`, 60 s TTL), invalidate
 - **API client:** `useApi()` wraps `useRequestFetch()`, attaches the CSRF header, normalises errors into `ApiRequestError`, and retries once after a successful `/auth/refresh` on 401.
 - **State:** composables built on `useState` (`useAuth`, `useCart`, `useToast`, `useConfirm`); no extra state library.
 - **Layouts:** `default` (storefront), `auth`, `account`, `admin` (sidebar, breadcrumbs, module search, notifications, profile menu), `staff`.
-- **Styling:** a single hand-written design system in `apps/web/assets/css/main.css` plus scoped component styles. No CSS framework. Fonts are self-hosted Fontsource packages.
+- **Styling:** hand-written CSS with no framework. `apps/web/assets/css/main.css` holds the structural base and legacy screen rules; `apps/web/assets/css/atelier.css` is the active Nocturne Botanica layer (tokens, primitives and page overrides) loaded after it. Fonts are self-hosted Fontsource packages.
 - **Time & money:** display formatting is centralised in `useFormat()` using `Intl` with `timeZone: 'Asia/Bangkok'`. Server inputs are ISO timestamps; admin `datetime-local` values are interpreted as `+07:00`.
 - **Images:** photographed stand-ins are bundled under `apps/web/public/images/` (sourced from Unsplash) for the demo.
 

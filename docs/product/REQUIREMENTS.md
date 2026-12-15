@@ -12,7 +12,7 @@ SEREIN is a single-studio beauty and wellness business platform. One deployable 
 
 The first release targets one branch with a schema prepared for more. It runs as a pnpm + Turborepo monorepo: Nuxt 4 storefront and back-office, NestJS API, PostgreSQL 18 (Neon in the hosted deployment) with Drizzle migrations, and optional Redis with BullMQ jobs. It is live at <https://serein-studio.netlify.app> as a static SPA plus Netlify Functions; the original MySQL 8.4 requirement was changed to PostgreSQL 18 during the Netlify deployment because Netlify could not host MySQL (recorded in ADR-015).
 
-The visual direction is quiet luxury and modern editorial: warm paper surfaces, forest green, sage and bronze accents, Instrument Serif headlines with IBM Plex Sans and IBM Plex Sans Thai. Public pages and admin screens share tokens but use different layouts. The accessibility target is WCAG 2.2 AA.
+The visual direction is Nocturne Botanica (ADR-017): deep ink green for the hero, header, footer and feature bands, warm limestone reading surfaces, citron as the single accent, and copper for small details. Display headlines use Instrument Serif, UI and body copy use IBM Plex Sans and IBM Plex Sans Thai, and labels, prices and data use IBM Plex Mono. Public pages and admin screens share tokens but use different layouts. The accessibility target is WCAG 2.2 AA.
 
 ## Goals
 

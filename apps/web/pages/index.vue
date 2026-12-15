@@ -43,47 +43,58 @@ async function copyCode(code: string): Promise<void> {
 </script>
 
 <template>
-  <div>
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-grid">
-        <div class="hero-copy">
-          <span class="eyebrow">Beauty &amp; wellness · Sukhumvit, Bangkok</span>
-          <h1 id="hero-title">A quieter kind of <em>radiance.</em></h1>
-          <p>
-            Considered facials, massage and body rituals in a calm Sukhumvit studio — and a small collection of formulas to carry the feeling home.
-          </p>
-          <div class="hero-actions">
-            <NuxtLink to="/shop" class="btn btn-primary btn-lg">Shop the collection</NuxtLink>
-            <NuxtLink to="/booking" class="btn btn-outline btn-lg">Book a treatment</NuxtLink>
+  <div class="home-page">
+    <section class="hero-stage" aria-labelledby="hero-title">
+      <div class="wrap hero-stage-inner">
+        <div class="hero-stage-copy">
+          <div class="hero-meta">
+            <span>Bangkok · Sukhumvit 31</span>
+            <span class="hero-meta-rule" aria-hidden="true" />
+            <span>Open daily · 10:00–20:00</span>
           </div>
-          <div class="hero-proof">
-            <div><strong>12</strong><span>Studio treatments</span></div>
-            <div><strong>28</strong><span>Considered formulas</span></div>
-            <div><strong>9</strong><span>Therapists &amp; aestheticians</span></div>
-            <div><strong>7 days</strong><span>Open every day</span></div>
+          <h1 id="hero-title" class="hero-title">A quieter kind of <em>radiance.</em></h1>
+          <p class="hero-lead">
+            Considered facials, massage and body rituals in a calm Sukhumvit studio, and a small collection of formulas to carry the feeling home.
+          </p>
+          <div class="hero-stage-actions">
+            <NuxtLink to="/booking" class="btn btn-lime btn-lg">Book a treatment <UiIcon name="arrow-right" :size="16" /></NuxtLink>
+            <NuxtLink to="/shop" class="btn btn-outline-light btn-lg">Shop the collection</NuxtLink>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><strong>12</strong><span>Studio treatments</span></div>
+            <div class="hero-stat"><strong>28</strong><span>Considered formulas</span></div>
+            <div class="hero-stat"><strong>9</strong><span>Therapists &amp; aestheticians</span></div>
+            <div class="hero-stat"><strong>7 days</strong><span>Open every day</span></div>
           </div>
         </div>
-        <div class="hero-visual">
-          <img src="/images/site/hero.jpg" alt="A guest relaxing during a SEREIN facial ritual" width="1400" height="1600" fetchpriority="high" />
-          <span class="hero-side-note">Serein — a calm after rain</span>
-          <div class="hero-card">
-            <span class="eyebrow no-rule">This week's ritual</span>
+
+        <div class="hero-stage-visual">
+          <figure class="hero-frame">
+            <img src="/images/site/hero.jpg" alt="A guest relaxing during a SEREIN facial ritual" width="1400" height="1600" fetchpriority="high" />
+            <figcaption class="hero-frame-caption">Serein — the calm light after rain</figcaption>
+          </figure>
+
+          <div class="hero-ritual-card">
+            <div class="ritual-card-top">
+              <span>This week's ritual</span>
+              <span>60 min</span>
+            </div>
             <strong>Signature Radiance Facial</strong>
-            <p>60 minutes · ฿2,800 · ฿800 deposit to reserve your time.</p>
+            <p>฿2,800 · ฿800 deposit reserves your time.</p>
+            <NuxtLink to="/services/signature-radiance-facial" class="btn-link">View treatment <UiIcon name="arrow-right" :size="14" /></NuxtLink>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="marquee-strip" aria-label="Studio benefits">
-      <div class="wrap">
-        <div class="marquee-inner">
-          <div v-for="value in values" :key="value.title" class="marquee-item">
-            <UiIcon :name="value.icon" :size="22" />
-            <div>
-              <strong>{{ value.title }}</strong>
-              <span>{{ value.text }}</span>
-            </div>
+    <section class="belief-rail" aria-label="Studio benefits">
+      <div class="wrap belief-grid">
+        <div v-for="(value, index) in values" :key="value.title" class="belief-item">
+          <span class="belief-num">0{{ index + 1 }}</span>
+          <span class="belief-icon"><UiIcon :name="value.icon" :size="19" /></span>
+          <div>
+            <strong>{{ value.title }}</strong>
+            <span>{{ value.text }}</span>
           </div>
         </div>
       </div>
@@ -101,17 +112,16 @@ async function copyCode(code: string): Promise<void> {
     </div>
 
     <template v-else-if="data">
-      <section class="section" aria-labelledby="featured-title">
+      <section class="section home-collection" aria-labelledby="featured-title">
         <div class="wrap">
-          <div class="section-head">
+          <div class="section-head collection-head">
             <div>
-              <span class="eyebrow">The collection</span>
               <h2 id="featured-title">Formulas for the quiet moments.</h2>
             </div>
             <NuxtLink to="/shop" class="btn-link">View all products <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
-          <div v-if="data.products.length" class="product-grid">
-            <ProductCard v-for="product in data.products.slice(0, 4)" :key="product.id" :product="product" />
+          <div v-if="data.products.length" class="product-grid home-product-grid">
+            <ProductCard v-for="(product, index) in data.products.slice(0, 4)" :key="product.id" :product="product" :class="{ 'featured-card': index === 0 }" />
           </div>
           <div v-else class="empty-state panel">
             <h3>The shelves are being restocked.</h3>
@@ -120,34 +130,37 @@ async function copyCode(code: string): Promise<void> {
         </div>
       </section>
 
-      <section class="section-tight" aria-labelledby="categories-title">
+      <section class="section-tight home-categories-section" aria-labelledby="categories-title">
         <div class="wrap">
-          <div class="section-head">
+          <div class="section-head collection-head">
             <div>
-              <span class="eyebrow">Shop by ritual</span>
-              <h2 id="categories-title" style="font-size: clamp(30px, 3vw, 42px)">Find your starting point.</h2>
+              <h2 id="categories-title">Find your starting point.</h2>
             </div>
+            <NuxtLink to="/shop" class="btn-link">Browse the full range <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
           <div class="home-categories">
             <NuxtLink v-for="category in data.categories" :key="category.id" :to="{ path: '/shop', query: { category: category.slug } }" class="home-category">
               <img :src="category.imageUrl || '/images/products/serum.jpg'" :alt="category.name" loading="lazy" width="500" height="650" />
-              <span>{{ category.name }}<small>{{ category.productCount }} formula{{ category.productCount === 1 ? '' : 's' }}</small></span>
+              <span class="home-category-label">
+                <strong>{{ category.name }}</strong>
+                <small>{{ category.productCount }} formula{{ category.productCount === 1 ? '' : 's' }}</small>
+              </span>
+              <span class="home-category-arrow" aria-hidden="true"><UiIcon name="arrow-right" :size="16" /></span>
             </NuxtLink>
           </div>
         </div>
       </section>
 
-      <section class="section section-surface" aria-labelledby="treatments-title">
+      <section class="section section-dark home-treatments" aria-labelledby="treatments-title">
         <div class="wrap">
-          <div class="section-head">
+          <div class="section-head collection-head">
             <div>
-              <span class="eyebrow">The treatment menu</span>
               <h2 id="treatments-title">Time that is entirely yours.</h2>
-              <p class="lead" style="margin-top: 14px">Every appointment begins with a short consultation, so pressure, products and pace suit you on the day.</p>
+              <p class="lead">Every appointment begins with a short consultation, so pressure, products and pace suit you on the day.</p>
             </div>
             <NuxtLink to="/services" class="btn-link">Explore all treatments <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
-          <div v-if="featuredServices.length" class="service-grid">
+          <div v-if="featuredServices.length" class="service-grid home-service-grid">
             <ServiceCard v-for="service in featuredServices" :key="service.id" :service="service" />
           </div>
           <div v-else class="empty-state panel">
@@ -157,17 +170,16 @@ async function copyCode(code: string): Promise<void> {
         </div>
       </section>
 
-      <section class="section" aria-labelledby="story-title">
+      <section class="section home-story" aria-labelledby="story-title">
         <div class="wrap story-grid">
           <div class="story-visual">
             <img src="/images/site/story.jpg" alt="Warm towels and botanicals prepared for a treatment at SEREIN" width="900" height="1125" loading="lazy" />
-            <div class="story-stamp"><strong>S</strong>One studio<br />Bangkok</div>
+            <div class="story-stamp"><strong>S</strong><span>One studio<br />Bangkok</span></div>
           </div>
           <div class="story-copy">
-            <span class="eyebrow">The SEREIN way</span>
             <h2 id="story-title">Less noise. More ritual.</h2>
             <p class="lead">Serein is the calm light that falls after rain. We built the studio around that feeling: soft light, warm hands, and treatments that make room for you to slow down.</p>
-            <p class="muted">Our aestheticians and therapists work as one small team, so your skin and body are treated as a whole — not a menu of add-ons.</p>
+            <p class="muted">Our aestheticians and therapists work as one small team, so your skin and body are treated as a whole, never as a menu of add-ons.</p>
             <div class="story-points">
               <div class="story-point">
                 <span>01</span>
@@ -179,19 +191,18 @@ async function copyCode(code: string): Promise<void> {
               </div>
               <div class="story-point">
                 <span>03</span>
-                <div><strong>The ritual continues at home</strong><p>A short, realistic home plan — never a shelf of things you won't use.</p></div>
+                <div><strong>The ritual continues at home</strong><p>A short, realistic home plan, never a shelf of things you won't use.</p></div>
               </div>
             </div>
-            <NuxtLink to="/about" class="btn-link" style="margin-top: 24px">Read our story <UiIcon name="arrow-right" :size="15" /></NuxtLink>
+            <NuxtLink to="/about" class="btn btn-outline">Read our story <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
         </div>
       </section>
 
-      <section class="section-tight">
+      <section v-if="primaryPromo" class="home-promo">
         <div class="wrap">
-          <div v-if="primaryPromo" class="promo-band">
-            <div>
-              <span class="eyebrow" style="color: #d9c5ac">A quiet welcome</span>
+          <div class="promo-band">
+            <div class="promo-copy">
               <h2>{{ primaryPromo.name }}</h2>
               <p>{{ primaryPromo.description || 'A little something to begin your SEREIN ritual.' }} Apply at checkout on orders over {{ fmt.money(primaryPromo.minSpend) }}.</p>
               <div class="promo-code-row">
@@ -201,10 +212,10 @@ async function copyCode(code: string): Promise<void> {
                 </button>
               </div>
             </div>
-            <div style="position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; align-items: flex-start">
-              <p style="margin-top: 0">New to the studio? Start with the collection, or let us recommend a treatment.</p>
+            <div class="promo-side">
+              <p>New to the studio? Start with the collection, or let us recommend a treatment.</p>
               <div class="flex gap-8 wrap-flex">
-                <NuxtLink to="/shop" class="btn btn-bronze">Shop now</NuxtLink>
+                <NuxtLink to="/shop" class="btn btn-lime">Shop now</NuxtLink>
                 <NuxtLink to="/promotions" class="btn btn-outline-light">All offers</NuxtLink>
               </div>
             </div>
@@ -212,21 +223,18 @@ async function copyCode(code: string): Promise<void> {
         </div>
       </section>
 
-      <section class="section section-sage" aria-labelledby="notes-title">
+      <section class="section home-notes" aria-labelledby="notes-title">
         <div class="wrap">
-          <div class="section-head section-head-center">
-            <div>
-              <span class="eyebrow no-rule">In their words</span>
-              <h2 id="notes-title">Notes from our demo guests.</h2>
-              <p class="lead" style="margin-top: 12px">Seeded sample reviews for this demonstration build — real reviews will appear here as guests share them.</p>
-            </div>
+          <div class="notes-head">
+            <h2 id="notes-title">Notes from our demo guests.</h2>
+            <p class="lead">Seeded sample reviews for this demonstration build. Real reviews will appear here as guests share them.</p>
           </div>
           <div v-if="data.testimonials.length" class="testimonial-grid">
             <figure v-for="review in data.testimonials" :key="review.id" class="testimonial">
               <div class="testimonial-stars" role="img" :aria-label="`${review.rating} out of 5`">
-                <UiIcon v-for="n in review.rating" :key="n" name="star" :size="13" />
+                <UiIcon v-for="n in review.rating" :key="n" name="star" :size="14" />
               </div>
-              <blockquote>“{{ review.quote }}”</blockquote>
+              <blockquote>{{ review.quote }}</blockquote>
               <figcaption>
                 <strong>{{ review.customerName }}</strong>
                 <span>{{ review.caption }}</span>
@@ -240,15 +248,14 @@ async function copyCode(code: string): Promise<void> {
         </div>
       </section>
 
-      <section class="section" aria-labelledby="booking-cta-title">
+      <section class="section home-cta" aria-labelledby="booking-cta-title">
         <div class="wrap">
           <div class="cta-split">
             <div class="cta-split-copy">
-              <span class="eyebrow" style="color: #d9c5ac">Your appointment</span>
               <h2 id="booking-cta-title">Reserve an hour for yourself.</h2>
               <p>Choose a treatment, pick your therapist and a time that suits you. A 10-minute hold secures your slot while you pay the deposit (demo / sandbox).</p>
-              <div class="flex gap-12 wrap-flex" style="margin-top: 28px">
-                <NuxtLink to="/booking" class="btn btn-bronze btn-lg">Book a treatment</NuxtLink>
+              <div class="flex gap-12 wrap-flex" style="margin-top: 30px">
+                <NuxtLink to="/booking" class="btn btn-lime btn-lg">Book a treatment <UiIcon name="arrow-right" :size="16" /></NuxtLink>
                 <NuxtLink to="/services" class="btn btn-outline-light btn-lg">Browse treatments</NuxtLink>
               </div>
             </div>
@@ -259,11 +266,10 @@ async function copyCode(code: string): Promise<void> {
         </div>
       </section>
 
-      <section class="section section-surface" aria-labelledby="visit-title">
+      <section class="section home-visit" aria-labelledby="visit-title">
         <div class="wrap visit-grid">
-          <div>
-            <span class="eyebrow">Visit the studio</span>
-            <h2 id="visit-title" style="font-size: clamp(36px, 4vw, 54px); margin: 14px 0 18px">A quiet corner of Sukhumvit.</h2>
+          <div class="visit-copy">
+            <h2 id="visit-title">A quiet corner of Sukhumvit.</h2>
             <p class="lead">Find us on Sukhumvit Soi 31 in Watthana, a short walk from BTS Phrom Phong. Arrive ten minutes early for tea and a consultation.</p>
             <ul class="visit-hours">
               <li><span>Monday – Friday</span><span>10:00 – 20:00</span></li>
@@ -271,8 +277,8 @@ async function copyCode(code: string): Promise<void> {
               <li><span>Address</span><span>{{ business?.branch?.address ?? 'Sukhumvit Soi 31, Watthana, Bangkok' }}</span></li>
               <li><span>Contact</span><span>{{ business?.email ?? 'hello@serein.example' }} · {{ business?.phone ?? '+66 00 000 0000' }}</span></li>
             </ul>
-            <div class="flex gap-12 wrap-flex" style="margin-top: 24px">
-              <NuxtLink to="/contact" class="btn btn-outline btn-sm">Contact &amp; directions</NuxtLink>
+            <div class="flex gap-12 wrap-flex" style="margin-top: 26px">
+              <NuxtLink to="/contact" class="btn btn-primary btn-sm">Contact &amp; directions</NuxtLink>
               <NuxtLink to="/locations" class="btn-link">Studio details <UiIcon name="arrow-right" :size="15" /></NuxtLink>
             </div>
           </div>

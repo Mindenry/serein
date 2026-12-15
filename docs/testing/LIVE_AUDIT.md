@@ -1,7 +1,7 @@
 # Live Completeness and Security Audit
 
 **Date:** 15 December 2026
-**Target:** <https://serein-studio.netlify.app> (Netlify deploy `6b214af414bc5778d0b4bfcc`)
+**Target:** <https://serein-studio.netlify.app> (Netlify deploy `6b215e5c1b55f412042ce2df`)
 **Repository:** <https://github.com/Mindenry/serein>, branch `main`
 **Scope:** public storefront, customer account, admin workspace, staff portal, API, headers/cookies/CSRF/CORS/CSP, dependency audit, production assets, Netlify branding, GitHub Actions and scheduled work.
 
@@ -124,3 +124,8 @@ node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app
 E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts
 pnpm audit --prod
 ```
+
+
+### Final redesign deploy (`6b215e5c1b55f412042ce2df`)
+
+The Nocturne Botanica redesign (ADR-017) was deployed on 15 December 2026 after the audit above. The same checks were re-run against the final deploy: live audit 51 pages / 48 checks / 64 links with only the low SPA soft-404 note, axe-core 22 pages / 0 violations, remote smoke 13/13, deployed Playwright journeys 2/2, and `pnpm audit --prod` 0 vulnerabilities. The redesign pass fixed a 10 px mobile booking overflow found on the earlier audit and a Drizzle correlated-subquery bug that made public category counts return 0. Neon was restored from the pristine seed dump after the remote journeys.

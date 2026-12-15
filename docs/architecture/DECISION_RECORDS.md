@@ -180,7 +180,7 @@ These definitions are returned by the API and displayed above every report on th
 
 **Consequences.** Full control over the brand and dense admin layout; styling discipline is manual. Screenshots are captured in `docs/screenshots` as visual evidence.
 
-**Status.** Accepted.
+**Status.** Accepted (amended by ADR-017).
 
 ---
 
@@ -216,5 +216,22 @@ These definitions are returned by the API and displayed above every report on th
 - Add an axe-core audit script (`e2e/scripts/axe-audit.mjs`) and a `docker` CI job that builds both Dockerfiles.
 
 **Consequences.** `pnpm audit --prod` reports 0 vulnerabilities, axe reports 0 WCAG A/AA violations on 22 pages, the live audit still passes, and social previews and calendar export work. The CSP allows inline scripts/styles (no nonce support in the static SPA), the Docker images are built in CI but not started on this host, and override versions must be revisited when upstream packages update.
+
+**Status.** Accepted.
+
+---
+
+## ADR-017 — Nocturne Botanica visual redesign
+
+**Context.** The first visual system (warm ivory paper, forest green and bronze accents, rounded cards) was clean but read close to a familiar editorial template. The owner asked for a full UX/UI/CSS redesign that looks more advanced and professional across the storefront, auth, account, admin and staff surfaces.
+
+**Decision.**
+- Replace the visual direction with "Nocturne Botanica": deep ink green (`#0c1712`) for the hero, header, footer and feature bands; warm limestone (`#f2efe6`) for reading surfaces; citron (`#d8f26b`) as the single high-energy accent; copper and bronze kept for small details.
+- Typography: Instrument Serif for display headlines with italic emphasis, IBM Plex Sans and IBM Plex Sans Thai for UI and body copy, IBM Plex Mono for labels, prices and data columns. Fonts stay self-hosted through Fontsource; `@fontsource/ibm-plex-mono` is the only new package.
+- Add `apps/web/assets/css/atelier.css` loaded after `main.css`. It carries the new tokens, primitives and page-level overrides, while `main.css` keeps the structural fallbacks for markup shared with older screens. New work belongs in `atelier.css`.
+- Rework the home page, site header, site footer and auth layout. Restyle admin, account, booking, checkout, product, service and staff screens through the shared token layer: pill buttons, bento category tiles, a dark treatment band, split story, promo and booking panels, a dark auth layout with an image column, a dark admin sidebar and compact KPI cards.
+- Fix issues found during visual review: footer column spans on tablet and mobile, stretched status badges, bad low-contrast labels in the footer and benefits rail, `.detail-list` rows overlapping on appointment detail, the cart switching classes cleanly when items load, and public category counts returning 0. The count bug came from Drizzle rendering correlated subqueries unqualified in single-table queries; those queries now use table-qualified raw SQL and `apps/api/test/catalog.spec.ts` guards the counts.
+
+**Consequences.** The storefront and back office share one visual language with new screenshots in `docs/screenshots`. axe-core reports 0 WCAG A/AA violations on 22 pages after raising muted label contrast and moving the footer wordmark to a decorative pseudo-element. `e2e/scripts/screenshots.mjs` accepts a `BASE` URL and scrolls pages before capture so lazy images appear. The layering of `atelier.css` over `main.css` means future design changes should extend the new layer rather than patch legacy rules.
 
 **Status.** Accepted.

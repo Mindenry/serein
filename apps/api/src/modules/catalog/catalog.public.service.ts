@@ -5,7 +5,6 @@ import { DB } from '../../db/client';
 import type { Database } from '../../db/client';
 import {
   coupons,
-  couponRedemptions,
   productCategories,
   products,
   productVariants,
@@ -31,7 +30,7 @@ export class CatalogPublicService {
         imageUrl: productCategories.imageUrl,
         sortOrder: productCategories.sortOrder,
         isActive: productCategories.isActive,
-        productCount: sql<number>`(select count(*)::int from ${products} where ${products.categoryId} = ${productCategories.id} and ${products.isActive} = true)`,
+        productCount: sql<number>`(select count(*)::int from products p where p.category_id = product_categories.id and p.is_active = true)`,
       })
       .from(productCategories)
       .where(eq(productCategories.isActive, true))
@@ -49,7 +48,7 @@ export class CatalogPublicService {
         imageUrl: serviceCategories.imageUrl,
         sortOrder: serviceCategories.sortOrder,
         isActive: serviceCategories.isActive,
-        serviceCount: sql<number>`(select count(*)::int from ${services} where ${services.categoryId} = ${serviceCategories.id} and ${services.isActive} = true)`,
+        serviceCount: sql<number>`(select count(*)::int from services s where s.category_id = service_categories.id and s.is_active = true)`,
       })
       .from(serviceCategories)
       .where(eq(serviceCategories.isActive, true))
@@ -320,7 +319,7 @@ export class CatalogPublicService {
         membershipOnly: coupons.membershipOnly,
         usageLimit: coupons.usageLimit,
         perCustomerLimit: coupons.perCustomerLimit,
-        redeemed: sql<number>`(select count(*)::int from ${couponRedemptions} where ${couponRedemptions.couponId} = ${coupons.id})`,
+        redeemed: sql<number>`(select count(*)::int from coupon_redemptions cr where cr.coupon_id = coupons.id)`,
       })
       .from(coupons)
       .where(and(eq(coupons.isActive, true), lte(coupons.startsAt, now), gte(coupons.endsAt, now)))

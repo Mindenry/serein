@@ -51,6 +51,7 @@ function isActive(to: string): boolean {
       </nav>
 
       <div class="header-actions">
+        <NuxtLink to="/booking" class="btn btn-lime btn-sm header-book">Book a visit</NuxtLink>
         <NuxtLink :to="accountLink" class="icon-btn desktop-account" :aria-label="accountLabel" :title="accountLabel">
           <UiIcon name="user" :size="19" />
         </NuxtLink>
@@ -80,8 +81,8 @@ function isActive(to: string): boolean {
           <NuxtLink to="/promotions">Offers</NuxtLink>
         </nav>
         <div class="mobile-nav-actions">
-          <NuxtLink :to="accountLink" class="btn btn-outline btn-block">{{ accountLabel }}</NuxtLink>
-          <NuxtLink to="/booking" class="btn btn-primary btn-block">Book a treatment</NuxtLink>
+          <NuxtLink :to="accountLink" class="btn btn-outline-light btn-block">{{ accountLabel }}</NuxtLink>
+          <NuxtLink to="/booking" class="btn btn-lime btn-block">Book a treatment</NuxtLink>
         </div>
       </div>
     </Transition>

@@ -78,14 +78,14 @@ useHead({ title: 'Your bag' });
 
     <section class="section-tight" style="padding-top: 28px">
       <div class="wrap">
-        <div v-if="cart.items.value.length === 0" class="empty-state panel">
+        <div v-if="cart.items.value.length === 0" key="cart-empty" class="empty-state panel">
           <UiIcon name="bag" :size="30" />
           <h3>Your bag is waiting.</h3>
           <p>Explore the collection and add a formula or two — your selection will be kept on this device.</p>
           <NuxtLink to="/shop" class="btn btn-primary btn-sm">Shop the collection</NuxtLink>
         </div>
 
-        <div v-else class="cart-grid">
+        <div v-else key="cart-grid" class="cart-grid">
           <div>
             <div class="flex between items-center wrap-flex gap-12" style="margin-bottom: 14px">
               <h2 class="serif" style="font-size: 30px">{{ cart.itemCount.value }} item{{ cart.itemCount.value === 1 ? '' : 's' }}</h2>

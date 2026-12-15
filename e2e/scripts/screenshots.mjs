@@ -1,6 +1,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
+const BASE = (process.env.BASE ?? 'http://localhost:3000').replace(/\/$/, '');
 const OUT = 'E:/Code/serein/docs/screenshots';
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -21,7 +22,7 @@ async function makePage(viewport = { width: 1440, height: 900 }) {
 }
 
 async function login(page, email, password) {
-  await page.goto('http://localhost:3000/login', { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
   await page.waitForSelector('#login-email');
   await page.waitForTimeout(500);
   await page.fill('#login-email', email);
@@ -41,10 +42,18 @@ async function login(page, email, password) {
 
 async function shot(page, errors, name, path, options = {}) {
   const { fullPage = true } = options;
-  await page.goto(`http://localhost:3000${path}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForSelector('h1', { timeout: 20000 });
   await page.waitForTimeout(700);
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += 700) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 70));
+    }
+    window.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
   const h1 = await page.locator('h1').first().innerText().catch(() => '(none)');
   results.push({ name, path, h1: h1.replace(/\n/g, ' ').slice(0, 70), errors: [...errors] });
@@ -68,7 +77,7 @@ async function shot(page, errors, name, path, options = {}) {
 // Customer pages
 {
   const { context, page, errors } = await makePage();
-  await page.goto('http://localhost:3000/login', { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email');
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${OUT}/login.png`, fullPage: false });
@@ -120,7 +129,7 @@ async function shot(page, errors, name, path, options = {}) {
 // Mobile home
 {
   const { context, page, errors } = await makePage({ width: 390, height: 844 });
-  await page.goto('http://localhost:3000/', { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('h1');
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(600);

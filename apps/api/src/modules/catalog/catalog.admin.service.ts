@@ -36,7 +36,7 @@ export class CatalogAdminService {
         imageUrl: productCategories.imageUrl,
         sortOrder: productCategories.sortOrder,
         isActive: productCategories.isActive,
-        productCount: sql<number>`(select count(*)::int from ${products} where ${products.categoryId} = ${productCategories.id})`,
+        productCount: sql<number>`(select count(*)::int from products p where p.category_id = product_categories.id)`,
       })
       .from(productCategories)
       .where(eq(productCategories.businessId, actor.businessId))
@@ -363,7 +363,7 @@ export class CatalogAdminService {
         imageUrl: serviceCategories.imageUrl,
         sortOrder: serviceCategories.sortOrder,
         isActive: serviceCategories.isActive,
-        serviceCount: sql<number>`(select count(*)::int from ${services} where ${services.categoryId} = ${serviceCategories.id})`,
+        serviceCount: sql<number>`(select count(*)::int from services s where s.category_id = service_categories.id)`,
       })
       .from(serviceCategories)
       .where(eq(serviceCategories.businessId, actor.businessId))
@@ -456,7 +456,7 @@ export class CatalogAdminService {
         depositAmount: services.depositAmount,
         isActive: services.isActive,
         isFeatured: services.isFeatured,
-        assignedStaff: sql<number>`(select count(*)::int from ${staffServices} where ${staffServices.serviceId} = ${services.id})`,
+        assignedStaff: sql<number>`(select count(*)::int from staff_services ss where ss.service_id = services.id)`,
       })
       .from(services)
       .innerJoin(serviceCategories, eq(serviceCategories.id, services.categoryId))

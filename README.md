@@ -49,7 +49,7 @@ Platform: six roles with a permission matrix enforced by API guards, Zod validat
 | Part | Choice |
 | --- | --- |
 | Monorepo | pnpm workspaces and Turborepo |
-| Web | Nuxt 4.7, Vue 3 and TypeScript; hand-written CSS; self-hosted Instrument Serif, IBM Plex Sans and IBM Plex Sans Thai |
+| Web | Nuxt 4.7, Vue 3 and TypeScript; hand-written CSS with the Nocturne Botanica design layer; self-hosted Instrument Serif, IBM Plex Sans, IBM Plex Mono and IBM Plex Sans Thai |
 | API | NestJS 11 and TypeScript, Swagger at `/api/docs` on local and Docker builds |
 | Database | PostgreSQL 18 with Drizzle SQL migrations (`decimal(12,2)`, `timestamptz`, `jsonb`, `bytea`) |
 | Cache and jobs | Optional Redis 7 with ioredis and BullMQ. On Netlify, a scheduled function calls the maintenance endpoint instead |
@@ -150,7 +150,7 @@ Results from the last run on 15 December 2026:
 | --- | --- |
 | `pnpm lint` | passed, 6 tasks |
 | `pnpm typecheck` | passed, 6 tasks |
-| `pnpm test -- --force` | 47 passed: shared 7, web 5, API 33, Playwright 2 |
+| `pnpm test -- --force` | 49 passed: shared 7, web 5, API 35, Playwright 2 |
 | `pnpm build` | passed, 4 builds |
 | Deployed Playwright journeys | 2 of 2 passed |
 | Remote smoke | 13 of 13 checks passed |
