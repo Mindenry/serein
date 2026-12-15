@@ -100,6 +100,34 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm --filter @serein/e2e exec playwright install --with-deps chromium
 
+      # Turbo strips job-level env vars from task processes, and the API, seed and Nuxt dev
+      # server read the repo-root .env. Write the same file the local setup uses.
+      - name: Write .env for test processes
+        run: |
+          cat > .env <<EOF
+          NODE_ENV=$NODE_ENV
+          API_PORT=3001
+          API_PREFIX=api/v1
+          WEB_ORIGIN=$WEB_ORIGIN
+          DATABASE_URL=$DATABASE_URL
+          TEST_DATABASE_URL=$TEST_DATABASE_URL
+          DB_POOL_MAX=$DB_POOL_MAX
+          REDIS_URL=$REDIS_URL
+          JWT_ACCESS_SECRET=$JWT_ACCESS_SECRET
+          JWT_ACCESS_TTL_SECONDS=$JWT_ACCESS_TTL_SECONDS
+          REFRESH_TOKEN_TTL_DAYS=$REFRESH_TOKEN_TTL_DAYS
+          COOKIE_SECURE=$COOKIE_SECURE
+          APP_TIMEZONE=$APP_TIMEZONE
+          MAX_UPLOAD_BYTES=$MAX_UPLOAD_BYTES
+          MAINTENANCE_SECRET=$MAINTENANCE_SECRET
+          PAYMENT_PROVIDER=$PAYMENT_PROVIDER
+          SANDBOX_PROMPTPAY_ID=$SANDBOX_PROMPTPAY_ID
+          ALLOW_SEED=$ALLOW_SEED
+          ENABLE_JOBS=$ENABLE_JOBS
+          NUXT_API_INTERNAL_URL=$NUXT_API_INTERNAL_URL
+          NUXT_PUBLIC_SITE_URL=$NUXT_PUBLIC_SITE_URL
+          EOF
+
       - name: Unit, integration and end-to-end tests
         run: pnpm test
 
