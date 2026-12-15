@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+onlyBuiltDependencies:
+  - '@nestjs/core'
+  - '@parcel/watcher'
+  - argon2
+  - esbuild
+  - msgpackr-extract
+  - nuxt
+  - unrs-resolver
+  - vue-demi

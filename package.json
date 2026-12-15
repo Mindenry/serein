@@ -1,0 +1,30 @@
+{
+  "name": "serein",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SEREIN — premium beauty and wellness commerce and booking platform",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "dev:api": "pnpm --filter @serein/api dev",
+    "dev:web": "pnpm --filter @serein/web dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @serein/e2e test",
+    "db:generate": "pnpm --filter @serein/api db:generate",
+    "db:migrate": "pnpm --filter @serein/api db:migrate",
+    "db:seed": "pnpm --filter @serein/api db:seed",
+    "db:reset": "pnpm --filter @serein/api db:reset",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.5.8",
+    "typescript": "^5.9.3"
+  }
+}

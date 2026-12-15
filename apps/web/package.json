@@ -1,0 +1,33 @@
+{
+  "name": "@serein/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev --port 3000",
+    "start": "node .output/server/index.mjs",
+    "preview": "nuxt preview",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "nuxt typecheck",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.2.6",
+    "@fontsource/ibm-plex-sans-thai": "^5.2.6",
+    "@fontsource/instrument-serif": "^5.2.6",
+    "@serein/shared": "workspace:*",
+    "@serein/types": "workspace:*",
+    "nuxt": "^3.21.11",
+    "vue": "^3.5.24",
+    "vue-router": "^4.6.3"
+  },
+  "devDependencies": {
+    "@serein/config": "workspace:*",
+    "@types/node": "^22.19.1",
+    "eslint": "^9.39.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7",
+    "vue-tsc": "^3.1.5"
+  }
+}

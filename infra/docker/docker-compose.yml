@@ -1,0 +1,99 @@
+﻿name: serein
+
+# Local development infrastructure:
+#   docker compose -f infra/docker/docker-compose.yml up -d
+# starts MySQL 8.4 (host port 3306) and Redis 7.4 (host port 6379).
+#
+# Full containerised stack (MySQL + Redis + API + web):
+#   docker compose -f infra/docker/docker-compose.yml --profile full up -d --build
+#   docker compose -f infra/docker/docker-compose.yml --profile full run --rm api pnpm exec tsx src/db/seed.ts
+# The web app is then served at http://localhost:3000 and the API at http://localhost:3001.
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-serein_root_dev}
+      MYSQL_DATABASE: serein
+      MYSQL_USER: serein
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-serein_dev}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - '3306:3306'
+    volumes:
+      - serein_mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uroot', '-p${MYSQL_ROOT_PASSWORD:-serein_root_dev}']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - serein_redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: ['full']
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: 3001
+      API_PREFIX: api/v1
+      WEB_ORIGIN: http://localhost:3000
+      DATABASE_URL: mysql://serein:${MYSQL_PASSWORD:-serein_dev}@mysql:3306/serein
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-this-demo-secret-before-any-real-deployment-0123456789}
+      JWT_ACCESS_TTL_SECONDS: 900
+      REFRESH_TOKEN_TTL_DAYS: 7
+      COOKIE_SECURE: 'false'
+      APP_TIMEZONE: Asia/Bangkok
+      UPLOAD_DIR: uploads
+      MAX_UPLOAD_BYTES: 5242880
+      PAYMENT_PROVIDER: sandbox
+      SANDBOX_PROMPTPAY_ID: '0000000000000'
+      ALLOW_SEED: 'true'
+      ENABLE_JOBS: 'true'
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - '3001:3001'
+
+  web:
+    profiles: ['full']
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.web
+    restart: unless-stopped
+    environment:
+      NUXT_API_INTERNAL_URL: http://api:3001
+      NUXT_PUBLIC_SITE_URL: http://localhost:3000
+    depends_on:
+      - api
+    ports:
+      - '3000:3000'
+
+volumes:
+  serein_mysql_data:
+  serein_redis_data:

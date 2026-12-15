@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_ENV: development
+  DATABASE_URL: mysql://serein:serein_dev@127.0.0.1:3306/serein
+  TEST_DATABASE_URL: mysql://serein:serein_dev@127.0.0.1:3306/serein_test
+  REDIS_URL: redis://127.0.0.1:6379
+  JWT_ACCESS_SECRET: ci-only-access-secret-change-me-0123456789abcdef
+  JWT_ACCESS_TTL_SECONDS: '900'
+  REFRESH_TOKEN_TTL_DAYS: '7'
+  COOKIE_SECURE: 'false'
+  APP_TIMEZONE: Asia/Bangkok
+  UPLOAD_DIR: uploads
+  MAX_UPLOAD_BYTES: '5242880'
+  PAYMENT_PROVIDER: sandbox
+  SANDBOX_PROMPTPAY_ID: '0000000000000'
+  ALLOW_SEED: 'true'
+  ENABLE_JOBS: 'false'
+  WEB_ORIGIN: http://localhost:3000
+  NUXT_API_INTERNAL_URL: http://localhost:3001
+  NUXT_PUBLIC_SITE_URL: http://localhost:3000
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: serein
+          MYSQL_USER: serein
+          MYSQL_PASSWORD: serein_dev
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create test database and grants
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS serein_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON serein_test.* TO 'serein'@'%'; FLUSH PRIVILEGES;"
+
+      - name: Build packages and applications
+        run: pnpm build
+
+      - name: Migrate and seed the development database
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit and integration tests
+        run: pnpm test
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @serein/e2e exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
