@@ -6,7 +6,7 @@ Scope: first-release codebase at the time of handoff. Status values: **Done**, *
 
 | Control | Status | Evidence / notes |
 | --- | --- | --- |
-| Password hashing with Argon2id | Done | `argon2.hash(..., { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 })` in registration, staff creation and password change. No plaintext passwords stored or logged. |
+| Password hashing with Argon2id | Done | `hashPassword()` in `apps/api/src/common/password.ts` uses `hash-wasm` Argon2id (WASM; `memorySize=19456` KiB, `iterations=2`, `parallelism=1`, 32-byte hash, random 16-byte salt, standard PHC output) for registration, staff creation, password change and seed data. No plaintext passwords stored or logged. The WASM implementation avoids shipping a native binary in the Netlify function; existing node-argon2 hashes verify unchanged. |
 | Password strength policy | Done | ≥ 10 chars, lowercase, uppercase, digit (shared Zod `passwordSchema`); checked client- and server-side. |
 | Generic invalid-credential response | Done | Unknown email and wrong password both return `401 INVALID_CREDENTIALS` with "Email or password is incorrect." Unknown email performs a dummy Argon2 verify. |
 | Short-lived access tokens | Done | 15-minute JWT (configurable `JWT_ACCESS_TTL_SECONDS`); delivered as `httpOnly` cookie only, never in JSON. |
@@ -17,7 +17,7 @@ Scope: first-release codebase at the time of handoff. Status values: **Done**, *
 | Account disable | Done | `users.is_active = false`, refresh tokens revoked; `AuthGuard` and login reject disabled accounts. Tested. |
 | Email verification | Not implemented | Anyone can register with an unused email address; no outbound email provider. Documented limitation. |
 | Self-service password reset | Not implemented | Password change exists for signed-in users; forgotten passwords need an administrator. |
-| Brute-force / rate limiting | Partial | Login 60/min, register 20/min, refresh 120/min per IP via `@nestjs/throttler`; contact form 5/min, booking availability 180/min, etc. Storage is in-memory per API process, so limits reset on restart and are not shared across replicas. |
+| Brute-force / rate limiting | Partial | Login 60/min, register 20/min, refresh 120/min per IP via `@nestjs/throttler`; contact form 5/min, booking availability 180/min, etc. Storage is in-memory per API process or warm function instance, so limits reset on restart/cold start and are not shared across replicas; Netlify edge rate limiting is not configured. |
 | Staff initial passwords | Partial | Created by owner/manager with the same password policy and shown once in the admin UI; no forced change on first login and no invite-email flow. |
 
 ## Authorization
@@ -34,16 +34,16 @@ Scope: first-release codebase at the time of handoff. Status values: **Done**, *
 
 | Control | Status | Evidence / notes |
 | --- | --- | --- |
-| Cookie flags | Done | `httpOnly`, `SameSite=Lax`, `Secure` configurable; refresh cookie path-scoped. `COOKIE_SECURE=true` is required in production. |
+| Cookie flags | Done | `httpOnly`, `SameSite=Lax`, `Secure` configurable; refresh cookie path-scoped. The hosted Netlify deployment sets `COOKIE_SECURE=true` over HTTPS (verified: login returns `Secure; HttpOnly` cookies). |
 | CSRF protection | Done | Double-submit token on unsafe requests carrying auth cookies; token compared with `timingSafeEqual`. Login/register exempt (no session yet). Verified by tests (missing/wrong token → 403). |
-| CORS | Done | API `enableCors` with explicit origin list from `WEB_ORIGIN`, `credentials: true`, restricted methods/headers. Browser web traffic is same-origin through the Nuxt proxy. |
-| Security headers | Partial | Helmet enabled with CSP disabled (`contentSecurityPolicy: false`) because Swagger UI is served from the same process; HSTS/cross-origin isolation not tuned for production. |
+| CORS | Done | API `enableCors` with explicit origin list from `WEB_ORIGIN`, `credentials: true`, restricted methods/headers. Browser web traffic is same-origin through the local Nuxt proxy or the Netlify `/api/*` rewrite. |
+| Security headers | Partial | Helmet enabled in the API with CSP disabled (`contentSecurityPolicy: false`); Netlify serves static assets with `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers and HSTS, but no CSP is set. |
 | XSS | Partial | Vue escapes template interpolation; no user HTML is rendered; `v-html` is used only in `UiIcon.vue` over a static in-file icon map. Rich text is limited to plain text fields. CSP is not enabled. |
 | Open redirect | Done | Login/register only follow `redirect` query values that start with `/` and not `//`. |
 | CSRF on refresh | Done | `/auth/refresh` requires matching CSRF cookie + header when auth cookies are present. |
-| Secure file handling | Done | Slips: memory upload, 5 MB limit, magic-byte validation (PNG/JPEG/WebP/PDF), random stored filename, no user filename in path, private streaming endpoint with ownership/role check, `nosniff`, `private, no-store`, path-traversal guard. Files are not executed or served statically. |
+| Secure file handling | Done | Slips: in-memory upload, 4 MB limit, magic-byte validation (PNG/JPEG/WebP/PDF), random logical name, original filename only used as a sanitised download label, bytes stored in `payments.slip_data` (`bytea`), private streaming endpoint with ownership/role check, `nosniff`, `private, no-store`. Slips are never written to a web-served path or executed. Not virus-scanned. |
 | Sensitive data in frontend bundle | Done | Only `NUXT_PUBLIC_*` config reaches the client; JWT secret, DB/Redis URLs and sandbox config stay server-side. |
-| Secrets in git | Done | `.env` and `.env.*` ignored except examples; `.env.example` has development-only placeholders. No real credentials in the repository. |
+| Secrets in git | Done | `.env`, `.env.*`, `.netlify`, function build output and staging output are ignored; `.env.example` has development-only placeholders. Production secrets live in Netlify environment variables (not in `netlify.toml`); the Neon connection string is stored only in Netlify and the Vercel integration. No real credentials are in the repository. |
 | Dependency hygiene | Partial | Lockfile committed; no automated `pnpm audit`/Dependabot gate in CI. |
 
 ## Input validation and error handling
@@ -78,21 +78,23 @@ Scope: first-release codebase at the time of handoff. Status values: **Done**, *
 | --- | --- | --- |
 | Environment validation | Done | Zod `envSchema` fails startup on missing/invalid configuration (e.g. short JWT secret). |
 | Structured logging | Done | JSON logs from `StructuredLogger`, request interceptor and job processor. No request bodies, passwords, tokens or slip contents are logged. |
-| Health / readiness | Done | `/health` liveness; `/health/ready` checks MySQL and Redis. |
-| Error monitoring / alerting | Not implemented | Logs go to stdout/stderr only; no Sentry/OpenTelemetry integration. |
-| Backups | Partial | Documented procedures in `BACKUP_RESTORE.md`; no automated backup job or restore drill in the repository. |
-| TLS | Not implemented in app | Terminate TLS at a reverse proxy/load balancer; set `COOKIE_SECURE=true`. The bundled Compose setup serves plain HTTP for local use only. |
+| Health / readiness | Done | `/health` liveness; `/health/ready` checks PostgreSQL and optional Redis (hosted readiness returns `database: up`, `redis: disabled`). |
+| Maintenance endpoint protection | Done | `POST /api/v1/internal/maintenance` returns 401 unless `x-maintenance-secret` matches `MAINTENANCE_SECRET` using a length-checked `timingSafeEqual`; empty secret disables the endpoint. Tested in API integration tests and against the hosted deployment. |
+| Database transport security | Done | Neon connections use TLS with certificate verification (`rejectUnauthorized: true`); the hosted `DATABASE_URL` uses Neon's pooled endpoint. |
+| Error monitoring / alerting | Not implemented | Logs go to stdout/stderr (Netlify function logs) only; no Sentry/OpenTelemetry integration. |
+| Backups | Partial | Documented procedures in `BACKUP_RESTORE.md`; Neon's built-in history and a manual dump were used, but no automated backup job or restore drill is configured. |
+| TLS | Partial | Netlify provides HTTPS and HSTS on `serein-studio.netlify.app`; production cookie mode is on. Self-hosted deployments must terminate TLS at a reverse proxy and set `COOKIE_SECURE=true`; Compose serves plain HTTP for local use only. |
 | Dependency and container scanning | Not implemented | No SCA/image scan in CI. |
-| Rate-limit storage across replicas | Not implemented | In-memory throttler storage; use a Redis-backed `ThrottlerStorage` before horizontal scaling. |
-| Object storage / malware scanning for slips | Not implemented | Local disk only; files are validated by magic bytes but not virus-scanned. |
+| Rate-limit storage across replicas | Not implemented | In-memory throttler storage; use a shared Redis-backed `ThrottlerStorage` before horizontal scaling. |
+| Object storage / malware scanning for slips | Not implemented | Slips are stored in PostgreSQL `bytea` and magic-byte validated; no virus scanning or external object storage. |
 
 ## Pre-production actions (recommended)
 
-1. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, a strong random `JWT_ACCESS_SECRET`, explicit `WEB_ORIGIN`, and non-default database/Redis credentials.
-2. Put web + API behind TLS; keep the API port private (browser uses the web proxy).
+1. Rotate `JWT_ACCESS_SECRET`, `MAINTENANCE_SECRET` and database credentials before real use; keep them only in the host's secret store (Netlify environment variables for the hosted deployment). Keep `COOKIE_SECURE=true`, an explicit `WEB_ORIGIN`, and non-default database credentials.
+2. Move off Neon's free plan to a paid PostgreSQL plan with backups/PITR, or another managed PostgreSQL; put the hosted app behind a custom domain with TLS and keep the API non-public where possible.
 3. Replace the sandbox payment provider with a vetted PSP adapter, webhook signature verification, idempotency and reconciliation reports.
-4. Move slip storage to private object storage with encryption and malware scanning.
-5. Use Redis-backed rate limiting, centralised logging/monitoring, automated backups with tested restores, and a WAF.
+4. Add malware scanning for uploaded slips and move bytes to private object storage if volume grows.
+5. Use shared/Redis-backed rate limiting and a WAF/edge rate limits, centralised logging/monitoring, automated backups with tested restores.
 6. Add email verification and password reset, and enforce a password change for newly created staff accounts.
-7. Add CSP (self-hosted fonts/images plus explicit connect-src), dependency/image scanning and periodic access reviews.
+7. Add CSP (self-hosted fonts/images plus explicit connect-src), dependency/image scanning and periodic access reviews. Add `pnpm audit`/Dependabot and run the CI workflow on GitHub.
 8. Replace synthetic demo accounts, testimonials and policies with real, reviewed content and credentials.

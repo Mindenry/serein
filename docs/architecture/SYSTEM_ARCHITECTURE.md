@@ -30,11 +30,14 @@ Customer / Staff / Admin browser
                               └───────┬───────────────┬────────┘
                                       │               │
                               ┌───────▼──────┐  ┌─────▼──────┐
-                              │ MySQL 8.4    │  │ Redis 7.4  │
+                              │ PostgreSQL 18│  │ Redis 7.4  │
+                              │ (Neon hosted)│  │ optional:  │
                               │ source of    │  │ cache +    │
-                              │ truth        │  │ BullMQ     │
+                              │ truth + slips│  │ BullMQ     │
                               └──────────────┘  └────────────┘
 ```
+
+**Hosted topology on Netlify:** the Nuxt app is generated as a static SPA and served from the CDN; `/api/*` is rewritten to a single Netlify Function that runs the same NestJS app through `serverless-http`. A second scheduled Netlify Function calls `POST /api/v1/internal/maintenance` every 5 minutes. The hosted database is Neon PostgreSQL over TLS; Redis is not used (`ENABLE_JOBS=false`, cache disabled). The local/self-hosted topology above adds SSR and optional Redis. See `docs/operations/DEPLOYMENT.md`.
 
 The API is a single deployable process with clear module boundaries. There are no microservices because the domain does not justify distributed transactions, and the most sensitive invariants (booking overlap, stock reservation, payment approval, points balance) are best enforced inside one relational database.
 
@@ -48,7 +51,8 @@ The API is a single deployable process with clear module boundaries. There are n
 | `packages/types` | Frontend-facing view-model/DTO types (`ProductDetail`, `AppointmentDetail`, `DashboardOverview`, …). |
 | `packages/config` | Shared ESLint flat config and base `tsconfig`. |
 | `e2e` | Playwright end-to-end journeys, fixtures, screenshot script. |
-| `infra/docker` | API/web Dockerfiles, Docker Compose, MySQL init SQL. |
+| `infra/docker` | API/web Dockerfiles, Docker Compose (PostgreSQL 18 + Redis + API + web), PostgreSQL init SQL. |
+| `netlify/`, `netlify.toml`, `scripts/` | Netlify build/routing config, function sources (scheduled maintenance), function bundling and deploy scripts. |
 | `docs` | Architecture, database, API, testing, security, operations, product docs and screenshots. |
 
 Build graph: `@serein/shared` and `@serein/types` compile with `tsup` to CJS + ESM + d.ts; the API compiles with `tsc` to CommonJS; Nuxt builds SSR output into `apps/web/.output`.
@@ -61,7 +65,7 @@ Build graph: `@serein/shared` and `@serein/types` compile with `tsup` to CJS + E
 | `catalog` | Public product/service/category/promotion reads; admin CRUD for products, variants, services, categories. |
 | `inventory` | Stock queries, movement history, recorded adjustments, suppliers. |
 | `promotions` | Coupon eligibility engine (`evaluate`) and admin CRUD; locks the coupon row during redemption. |
-| `payments` | Sandbox provider intent creation, slip validation/storage, submission, approval/rejection/refund, payment audit logs. Applies approval/refund effects to orders and appointments. |
+| `payments` | Sandbox provider intent creation, slip validation and storage in PostgreSQL (`bytea`), submission, approval/rejection/refund, payment audit logs. Applies approval/refund effects to orders and appointments. |
 | `orders` | Server quote, checkout order creation (idempotent), stock reservation/commit/release, admin fulfilment transitions, customer cancel, loyalty integration. |
 | `booking` | Availability calculation, availability-based holds, concurrency-safe appointment creation, reschedule, cancel, expiry. |
 | `staff` | Staff accounts/profiles, service assignment, rota/breaks, leave decisions, staff portal endpoints. |
@@ -72,15 +76,16 @@ Build graph: `@serein/shared` and `@serein/types` compile with `tsup` to CJS + E
 | `notifications` | In-app notifications (list, unread count, mark read, mark all). |
 | `audit` | Global append-only audit log writes and admin listing. |
 | `jobs` | BullMQ repeatable maintenance jobs and processors. |
-| `health` | Liveness and readiness checks (DB + Redis). |
+| `health` | Liveness and readiness checks (PostgreSQL + optional Redis; reports `disabled` when Redis is not configured). |
+| `maintenance` | Secret-protected `POST /internal/maintenance` endpoint running the same housekeeping as the BullMQ jobs (stale holds, unpaid appointment expiry, reminders, loyalty expiry). Used by the Netlify scheduled function. |
 
-Global providers in `AppModule`: `DatabaseModule` (DB + pool), `CacheModule` (ioredis + `CacheService`), `AuditModule`, `NotificationsModule`, `SettingsModule`, plus global guards, exception filter and request logging interceptor.
+Global providers in `AppModule`: `DatabaseModule` (`pg` Pool + Drizzle), `CacheModule` (ioredis client when `REDIS_URL` is set, otherwise a no-op `CacheService`), `AuditModule`, `NotificationsModule`, `SettingsModule`, plus global guards, exception filter and request logging interceptor. BullMQ (`BullModule` + `JobsModule`) is registered only when `ENABLE_JOBS !== 'false'`; the Netlify function runs with it disabled.
 
 ### 3.1 Request pipeline
 
 1. `ThrottlerGuard` — per-route/IP rate limiting (in-memory storage).
 2. `CsrfGuard` — for unsafe methods, if an auth cookie is present, requires `X-CSRF-Token` to equal the `serein_csrf` cookie (constant-time compare). Login/register are exempt.
-3. `AuthGuard` — verifies the access JWT (`typ: access`), loads the user from MySQL on every request, checks `is_active` and `sessionInvalidBefore` against `iatMs`, attaches `request.user` with the fresh role and `staffProfileId`. Supports `@Public()` and `@OptionalAuth()`.
+3. `AuthGuard` — verifies the access JWT (`typ: access`), loads the user from PostgreSQL on every request, checks `is_active` and `sessionInvalidBefore` against `iatMs`, attaches `request.user` with the fresh role and `staffProfileId`. Supports `@Public()` and `@OptionalAuth()`.
 4. `RolesGuard` / `PermissionsGuard` — checks `@Roles(...)` and `@RequirePermissions(...)` against the role matrix.
 5. Controllers validate input with `zodPipe(schema)` and delegate to services.
 6. `GlobalExceptionFilter` emits `{ statusCode, code, message, details?, timestamp, path }`; unknown errors become a generic `500 INTERNAL_ERROR` (details are logged, not returned).
@@ -88,7 +93,7 @@ Global providers in `AppModule`: `DatabaseModule` (DB + pool), `CacheModule` (io
 
 ## 4. Authentication and session design
 
-- Passwords: Argon2id (`memoryCost=19456`, `timeCost=2`, `parallelism=1`).
+- Passwords: Argon2id through `hash-wasm` (WebAssembly; `memorySize=19456` KiB, `iterations=2`, `parallelism=1`, 16-byte random salt, 32-byte hash, standard PHC encoded string).
 - Access token: JWT signed with `JWT_ACCESS_SECRET`, default TTL 900 s. Payload includes `sub`, `email`, `role`, `typ: "access"`, `iatMs`.
 - Refresh token: 48 random bytes (base64url), only a SHA-256 hash is stored in `refresh_tokens`; grouped into a `family_id`. Cookie `serein_refresh` is `httpOnly`, `SameSite=Lax`, path `/api/v1/auth`, max-age `REFRESH_TOKEN_TTL_DAYS`.
 - Rotation: each refresh revokes the presented row (`revoked_at`, `replaced_by_token_id`) and inserts a new token in the same family. If a revoked token is presented again, the whole family is revoked and `auth.refresh_reuse_detected` is audited.
@@ -119,7 +124,7 @@ Because existing appointments use their `buffer_end_at`, the buffer is enforced 
 
 ### 5.2 Hold creation (concurrency critical section)
 
-Inside one MySQL transaction (`isolationLevel: 'read committed'`):
+Inside one PostgreSQL transaction (`isolationLevel: 'read committed'`):
 
 1. Lock the customer's membership row (`FOR UPDATE`) — serialises idempotent retries for the same customer.
 2. Return the existing hold if `(customer_id, idempotency_key)` already exists.
@@ -144,8 +149,8 @@ Reschedule locks the target staff row and recomputes availability excluding the 
 
 ### 5.4 Expiry
 
-- Holds: BullMQ `cleanup-holds` every minute marks active holds with `expires_at <= now` as `EXPIRED`.
-- Pending-payment appointments: BullMQ `expire-pending-appointments` every minute transitions `PENDING_PAYMENT` appointments past `payment_due_at` to `EXPIRED`, unless a payment is `SUBMITTED` awaiting review. Open payments become `REJECTED`, coupon redemptions are released, and the customer is notified.
+- Holds: BullMQ `cleanup-holds` every minute (or the Netlify scheduled maintenance function every 5 minutes) marks active holds with `expires_at <= now` as `EXPIRED`. Availability already ignores expired holds immediately.
+- Pending-payment appointments: BullMQ `expire-pending-appointments` every minute (or the maintenance function every 5 minutes) transitions `PENDING_PAYMENT` appointments past `payment_due_at` to `EXPIRED`, unless a payment is `SUBMITTED` awaiting review. Open payments become `REJECTED`, coupon redemptions are released, and the customer is notified.
 - Rejecting a deposit payment extends `payment_due_at` by `appointmentPaymentWindowMinutes` so the customer can resubmit.
 
 ## 6. Orders, inventory and payments
@@ -205,13 +210,15 @@ Queue `maintenance` (BullMQ, prefix `serein`):
 | `appointment-reminders` | 15 min | Create an in-app reminder once for `CONFIRMED` appointments starting in 23–25 h (`reminder_sent_at` guard). |
 | `expire-loyalty` | 24 h | Expire membership points lots past `expires_at`. |
 
-Jobs can be disabled with `ENABLE_JOBS=false` (used in API tests). The scheduler logs failures and keeps the API running in a documented degraded mode if Redis is unavailable; `/health/ready` reports Redis as down.
+Jobs can be disabled with `ENABLE_JOBS=false` (used in API tests and on Netlify); when disabled the BullMQ root module, queue and worker are not registered at all, so no Redis connection is attempted. When Redis is configured but unreachable, the scheduler logs failures and keeps the API running in a degraded mode; `/health/ready` reports Redis as down.
 
-Redis cache: only public business info (`public:business`, 60 s TTL), invalidated on settings updates. The cache client logs a warning and degrades to uncached reads if Redis fails.
+On serverless deployments the same maintenance operations are exposed at `POST /api/v1/internal/maintenance`, protected by `x-maintenance-secret` matching `MAINTENANCE_SECRET`. `MaintenanceService.runAll()` runs hold cleanup, pending-appointment expiry, 24-hour reminders and loyalty expiry in one call; `netlify/functions/maintenance.mts` invokes it every 5 minutes.
+
+Redis cache: only public business info (`public:business`, 60 s TTL), invalidated on settings updates. When `REDIS_URL` is empty, `CacheService` skips all reads/writes and `/health/ready` reports `redis: "disabled"`. When Redis is configured but fails, the cache logs a warning and degrades to uncached reads.
 
 ## 9. Frontend architecture
 
-- **Rendering:** Nuxt 3 SSR. Auth/session is bootstrapped in `plugins/auth.ts`: `/auth/me` with forwarded cookies, then one refresh attempt on 401; rotated `Set-Cookie` headers from the API are appended to the SSR response. `plugins/cart.client.ts` hydrates the localStorage cart after mount to avoid hydration mismatches.
+- **Rendering:** Nuxt 3 SSR locally (`ssr: true` by default) and a static SPA when `NUXT_SPA=true` (the Netlify build uses `nuxt generate`). Auth/session is bootstrapped in `plugins/auth.ts`: `/auth/me`, then one refresh attempt on 401 when the CSRF cookie exists. On the server, rotated `Set-Cookie` headers from the API are appended to the SSR response; in the browser (SPA), the browser sends its own cookies and the refreshed session is read from the response body. `plugins/cart.client.ts` hydrates the localStorage cart after mount to avoid hydration mismatches.
 - **API client:** `useApi()` wraps `useRequestFetch()`, attaches the CSRF header, normalises errors into `ApiRequestError`, and retries once after a successful `/auth/refresh` on 401.
 - **State:** composables built on `useState` (`useAuth`, `useCart`, `useToast`, `useConfirm`); no extra state library.
 - **Layouts:** `default` (storefront), `auth`, `account`, `admin` (sidebar, breadcrumbs, module search, notifications, profile menu), `staff`.
@@ -221,9 +228,9 @@ Redis cache: only public business info (`public:business`, 60 s TTL), invalidate
 
 ## 10. Data and time conventions
 
-- **Money:** `DECIMAL(12,2)` in MySQL; `string` at the Drizzle boundary; converted to integer satang (`toMinor`) for all arithmetic in shared helpers. Client-submitted prices are ignored.
-- **Time:** all `datetime(3)` columns store UTC. Business dates (availability, report buckets, dashboard "today", opening hours) are interpreted in `Asia/Bangkok` using Luxon on the server and `Intl` on the web.
-- **IDs:** UUID v4 strings (`char(36)`).
+- **Money:** `DECIMAL(12,2)` (`numeric`) in PostgreSQL; `string` at the Drizzle boundary; converted to integer satang (`toMinor`) for all arithmetic in shared helpers. Client-submitted prices are ignored.
+- **Time:** all `timestamptz(3)` columns store UTC instants. Business dates (availability, report buckets, dashboard "today", opening hours) are interpreted in `Asia/Bangkok` using Luxon on the server and `Intl` on the web.
+- **IDs:** UUID v4 strings (`varchar(36)`).
 - **Soft deletion:** not used except `is_active` flags on catalogue, staff and coupon records; orders/payments/appointments are never deleted.
 
 ## 11. Extension points
@@ -231,5 +238,5 @@ Redis cache: only public business info (`public:business`, 60 s TTL), invalidate
 - **Payment gateway:** implement `PaymentProvider` (`createIntent`) and register it under `PAYMENT_PROVIDER`; webhook handling would add a new controller/service that calls the same approval/refund effects.
 - **Multiple branches:** records already carry `branch_id`; add branch-scoped filters in services and a branch switcher in admin, plus branch pricing/rota policies.
 - **Email/SMS:** replace/extend `NotificationsService.create()` with channel adapters.
-- **Object storage:** swap the local slip write/read in `PaymentsService` for an S3-compatible adapter.
+- **Object storage:** replace the `payments.slip_data` `bytea` read/write in `PaymentsService` with an S3-compatible adapter if slip volume grows.
 - **Thai localization:** copy currently lives in templates; add `@nuxtjs/i18n` with message catalogues. The font stack already supports Thai.

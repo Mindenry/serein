@@ -49,7 +49,7 @@ function onFileChange(event: Event): void {
     return;
   }
   if (selected.size > 5 * 1024 * 1024) {
-    fileError.value = 'The slip must be 5 MB or smaller.';
+    fileError.value = 'The slip must be 4 MB or smaller.';
     file.value = null;
     input.value = '';
     return;
@@ -186,7 +186,7 @@ async function submit(): Promise<void> {
               @change="onFileChange"
             />
             <span id="slip-hint" class="hint">
-              PNG, JPEG, WebP or PDF · up to 5 MB. Need one? <a href="/images/demo/sample-slip.png" download class="btn-link" style="display: inline; min-height: 0">Download a sample slip</a>.
+              PNG, JPEG, WebP or PDF · up to 4 MB. Need one? <a href="/images/demo/sample-slip.png" download class="btn-link" style="display: inline; min-height: 0">Download a sample slip</a>.
             </span>
             <span v-if="fileError" class="error-text" role="alert">{{ fileError }}</span>
             <div v-if="file" class="file-chip">

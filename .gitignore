@@ -20,3 +20,8 @@ apps/web/public/screenshots/
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+
+.netlify/
+.vercel/
+netlify/functions-dist/
+.netlify-staging/

@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, exists, gte, inArray, like, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, ilike, lte, ne, or, sql } from 'drizzle-orm';
 import { fromMinor, toMinor, type ProductQuery, type ServiceQuery } from '@serein/shared';
 import { DB } from '../../db/client';
 import type { Database } from '../../db/client';
@@ -31,7 +31,7 @@ export class CatalogPublicService {
         imageUrl: productCategories.imageUrl,
         sortOrder: productCategories.sortOrder,
         isActive: productCategories.isActive,
-        productCount: sql<number>`(select count(*) from ${products} where ${products.categoryId} = ${productCategories.id} and ${products.isActive} = true)`,
+        productCount: sql<number>`(select count(*)::int from ${products} where ${products.categoryId} = ${productCategories.id} and ${products.isActive} = true)`,
       })
       .from(productCategories)
       .where(eq(productCategories.isActive, true))
@@ -49,7 +49,7 @@ export class CatalogPublicService {
         imageUrl: serviceCategories.imageUrl,
         sortOrder: serviceCategories.sortOrder,
         isActive: serviceCategories.isActive,
-        serviceCount: sql<number>`(select count(*) from ${services} where ${services.categoryId} = ${serviceCategories.id} and ${services.isActive} = true)`,
+        serviceCount: sql<number>`(select count(*)::int from ${services} where ${services.categoryId} = ${serviceCategories.id} and ${services.isActive} = true)`,
       })
       .from(serviceCategories)
       .where(eq(serviceCategories.isActive, true))
@@ -65,9 +65,9 @@ export class CatalogPublicService {
       const term = `%${query.search}%`;
       conditions.push(
         or(
-          like(products.name, term),
-          like(products.shortDescription, term),
-          like(products.description, term),
+          ilike(products.name, term),
+          ilike(products.shortDescription, term),
+          ilike(products.description, term),
           exists(
             this.db
               .select({ one: sql`1` })
@@ -76,7 +76,7 @@ export class CatalogPublicService {
                 and(
                   eq(productVariants.productId, products.id),
                   eq(productVariants.isActive, true),
-                  or(like(productVariants.name, term), like(productVariants.sku, term)),
+                  or(ilike(productVariants.name, term), ilike(productVariants.sku, term)),
                 ),
               ),
           ),
@@ -121,7 +121,7 @@ export class CatalogPublicService {
         .limit(query.limit)
         .offset((query.page - 1) * query.limit),
       this.db
-        .select({ total: sql<number>`count(*)` })
+        .select({ total: sql<number>`count(*)::int` })
         .from(products)
         .innerJoin(productCategories, eq(productCategories.id, products.categoryId))
         .where(where),
@@ -222,7 +222,7 @@ export class CatalogPublicService {
     if (query.featured === 'true') conditions.push(eq(services.isFeatured, true));
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(services.name, term), like(services.shortDescription, term), like(services.description, term))!);
+      conditions.push(or(ilike(services.name, term), ilike(services.shortDescription, term), ilike(services.description, term))!);
     }
     const orderBy = {
       featured: [desc(services.isFeatured), asc(services.price)],
@@ -320,7 +320,7 @@ export class CatalogPublicService {
         membershipOnly: coupons.membershipOnly,
         usageLimit: coupons.usageLimit,
         perCustomerLimit: coupons.perCustomerLimit,
-        redeemed: sql<number>`(select count(*) from ${couponRedemptions} where ${couponRedemptions.couponId} = ${coupons.id})`,
+        redeemed: sql<number>`(select count(*)::int from ${couponRedemptions} where ${couponRedemptions.couponId} = ${coupons.id})`,
       })
       .from(coupons)
       .where(and(eq(coupons.isActive, true), lte(coupons.startsAt, now), gte(coupons.endsAt, now)))

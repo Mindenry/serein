@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "nuxt build",
+    "generate": "nuxt generate",
     "dev": "nuxt dev --port 3000",
     "start": "node .output/server/index.mjs",
     "preview": "nuxt preview",

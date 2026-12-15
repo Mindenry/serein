@@ -1,9 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createPool } from 'mysql2/promise';
-import { drizzle } from 'drizzle-orm/mysql2';
-import { migrate } from 'drizzle-orm/mysql2/migrator';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { prepareTestEnv } from './test-env';
 
 const TABLES = [
@@ -19,23 +18,17 @@ const TABLES = [
 
 export default async function setup(): Promise<void> {
   const env = prepareTestEnv();
-  const pool = createPool({ uri: env.DATABASE_URL!, timezone: 'Z', connectionLimit: 2, multipleStatements: true });
+  const url = env.DATABASE_URL!;
+  const ssl = /sslmode=require|neon\.tech/i.test(url) ? { rejectUnauthorized: true } : undefined;
+  const pool = new Pool({ connectionString: url, max: 2, ssl });
   try {
     // Ensure the schema exists, then empty every data table while keeping migration history.
     const migratorDb = drizzle(pool);
     await migrate(migratorDb, { migrationsFolder: resolve(process.cwd(), 'drizzle') });
-    await pool.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const table of TABLES) {
-      await pool.query(`TRUNCATE TABLE \`${table}\``);
-    }
-    await pool.query('SET FOREIGN_KEY_CHECKS = 1');
+    await pool.query(`TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(', ')} RESTART IDENTITY CASCADE`);
   } finally {
     await pool.end();
   }
-
-  const uploads = resolve(process.cwd(), env.UPLOAD_DIR ?? 'uploads-test');
-  if (existsSync(uploads)) rmSync(uploads, { recursive: true, force: true });
-  mkdirSync(uploads, { recursive: true });
 
   // Seed deterministic demo data into the freshly emptied test database.
   const seed = spawnSync('pnpm', ['exec', 'tsx', 'src/db/seed.ts'], {

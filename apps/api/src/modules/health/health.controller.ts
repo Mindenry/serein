@@ -36,12 +36,12 @@ export class HealthController {
     } catch {
       database = 'down';
     }
-    const redisUp = await this.cache.ping();
-    const ready = database === 'up' && redisUp;
+    const redis = await this.cache.ping();
+    const ready = database === 'up' && redis !== 'down';
     res.status(ready ? 200 : 503);
     return {
       status: ready ? 'ready' : 'not_ready',
-      checks: { database, redis: redisUp ? 'up' : 'down' },
+      checks: { database, redis },
       timestamp: new Date().toISOString(),
     };
   }

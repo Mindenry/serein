@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import * as argon2 from 'argon2';
+import { hashPassword, verifyPassword } from '../../common/password';
 import { and, eq, isNull } from 'drizzle-orm';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DB } from '../../db/client';
@@ -25,12 +25,7 @@ const sha256 = (value: string) => createHash('sha256').update(value).digest('hex
 
 @Injectable()
 export class AuthService {
-  private readonly dummyHashPromise = argon2.hash(randomBytes(16).toString('hex'), {
-    type: argon2.argon2id,
-    memoryCost: 19456,
-    timeCost: 2,
-    parallelism: 1,
-  });
+  private readonly dummyHashPromise = hashPassword(randomBytes(16).toString('hex'));
 
   constructor(
     @Inject(DB) private readonly db: Database,
@@ -49,7 +44,7 @@ export class AuthService {
     const [business] = await this.db.select().from(businesses).limit(1);
     if (!business) throw new ServiceUnavailableException({ code: 'NOT_CONFIGURED', message: 'The business has not been seeded.' });
     const [branch] = await this.db.select().from(branches).where(eq(branches.businessId, business.id)).limit(1);
-    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    const passwordHash = await hashPassword(input.password);
     const userId = randomUUID();
 
     await this.db.transaction(async (tx) => {
@@ -97,10 +92,10 @@ export class AuthService {
     if (!row) {
       // Perform a dummy verify to keep timing roughly constant for unknown emails.
       const dummyHash = await this.dummyHashPromise;
-      await argon2.verify(dummyHash, input.password).catch(() => false);
+      await verifyPassword(dummyHash, input.password);
       throw new UnauthorizedException(genericError);
     }
-    const valid = await argon2.verify(row.passwordHash, input.password).catch(() => false);
+    const valid = await verifyPassword(row.passwordHash, input.password);
     if (!valid) throw new UnauthorizedException(genericError);
     if (!row.isActive) throw new ForbiddenException({ code: 'ACCOUNT_DISABLED', message: 'This account has been disabled.' });
 
@@ -153,7 +148,7 @@ export class AuthService {
         .update(refreshTokens)
         .set({ revokedAt: new Date(), replacedByTokenId: newTokenId })
         .where(and(eq(refreshTokens.id, existing.id), isNull(refreshTokens.revokedAt)));
-      if (rotated[0].affectedRows !== 1) {
+      if ((rotated.rowCount ?? 0) !== 1) {
         await tx
           .update(refreshTokens)
           .set({ revokedAt: new Date() })

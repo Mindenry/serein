@@ -4,14 +4,11 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
-  Logger,
   NotFoundException,
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, desc, eq, like, ne, or, sql } from 'drizzle-orm';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { and, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import * as QRCode from 'qrcode';
 import { fromMinor, toMinor, type PaymentMethod, type PaymentPurpose, type PaymentStatus } from '@serein/shared';
@@ -54,8 +51,6 @@ interface CreatePaymentInput {
 
 @Injectable()
 export class PaymentsService {
-  private readonly logger = new Logger(PaymentsService.name);
-  private readonly uploadRoot: string;
   private readonly maxUploadBytes: number;
 
   constructor(
@@ -67,8 +62,7 @@ export class PaymentsService {
     private readonly settings: SettingsService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {
-    this.uploadRoot = resolve(process.cwd(), this.config.get<string>('UPLOAD_DIR') ?? 'uploads');
-    this.maxUploadBytes = Number(this.config.get<string>('MAX_UPLOAD_BYTES') ?? 5_242_880);
+    this.maxUploadBytes = Number(this.config.get<string>('MAX_UPLOAD_BYTES') ?? 4_194_304);
   }
 
   // ── Creation (called inside order/booking transactions) ─────────────────
@@ -167,7 +161,7 @@ export class PaymentsService {
     if (payment.appointmentId) await this.assertAppointmentPayable(payment.appointmentId);
 
     const needsSlip = payment.method !== 'SANDBOX_CARD';
-    let upload: { relativePath: string; absolutePath: string; mime: string; originalName: string } | null = null;
+    let upload: { logicalName: string; mime: string; originalName: string; data: Buffer } | null = null;
     if (file) {
       if (file.size > this.maxUploadBytes) {
         throw new PayloadTooLargeException({ code: 'FILE_TOO_LARGE', message: `Slip files must be ${Math.floor(this.maxUploadBytes / 1024 / 1024)} MB or smaller.` });
@@ -176,16 +170,11 @@ export class PaymentsService {
       if (!validated) {
         throw new BadRequestException({ code: 'INVALID_FILE_TYPE', message: 'Only PNG, JPEG, WebP or PDF payment slips are accepted.' });
       }
-      const dir = join(this.uploadRoot, 'payments');
-      await mkdir(dir, { recursive: true });
-      const filename = `${payment.id}-${randomUUID()}.${validated.extension}`;
-      const absolutePath = join(dir, filename);
-      await writeFile(absolutePath, file.buffer);
       upload = {
-        relativePath: `payments/${filename}`,
-        absolutePath,
+        logicalName: `payments/${payment.id}-${randomUUID()}.${validated.extension}`,
         mime: validated.mime,
         originalName: Buffer.from(file.originalname, 'latin1').toString('utf8').slice(0, 200) || `slip.${validated.extension}`,
+        data: file.buffer,
       };
     } else if (needsSlip) {
       throw new BadRequestException({ code: 'SLIP_REQUIRED', message: 'Upload a payment slip image or PDF for this payment method.' });
@@ -196,8 +185,7 @@ export class PaymentsService {
       throw new BadRequestException({ code: 'TRANSFER_REFERENCE_REQUIRED', message: 'Enter the transfer or slip reference (at least 4 characters).' });
     }
 
-    try {
-      await this.db.transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
         const lockedRows = await tx.select().from(payments).where(eq(payments.id, id)).for('update');
         const current = lockedRows[0];
         if (!current) throw new NotFoundException({ code: 'PAYMENT_NOT_FOUND', message: 'Payment not found.' });
@@ -229,7 +217,9 @@ export class PaymentsService {
             rejectionReason: null,
             reviewedBy: null,
             reviewedAt: null,
-            ...(upload ? { slipFile: upload.relativePath, slipMime: upload.mime, slipOriginalName: upload.originalName } : {}),
+            ...(upload
+              ? { slipFile: upload.logicalName, slipMime: upload.mime, slipOriginalName: upload.originalName, slipData: upload.data }
+              : {}),
           })
           .where(eq(payments.id, id));
         await tx.insert(paymentAuditLogs).values({
@@ -262,31 +252,19 @@ export class PaymentsService {
           },
           tx,
         );
-      });
-    } catch (error) {
-      // Do not leave an orphaned file when the transaction fails.
-      if (upload) {
-        await unlink(upload.absolutePath).catch((cleanupError) => {
-          this.logger.warn(`Could not remove orphaned upload ${upload.absolutePath}: ${(cleanupError as Error).message}`);
-        });
-      }
-      throw error;
-    }
+    });
     return this.getMine(user, id);
   }
 
-  async getSlipFile(user: AuthUser, id: string): Promise<{ path: string; mime: string; filename: string }> {
+  async getSlipFile(user: AuthUser, id: string): Promise<{ data: Buffer; mime: string; filename: string }> {
     const [payment] = await this.db.select().from(payments).where(eq(payments.id, id)).limit(1);
     if (!payment) throw new NotFoundException({ code: 'PAYMENT_NOT_FOUND', message: 'Payment not found.' });
     const isOwner = payment.customerId === user.id;
     const isStaff = ['SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTIONIST'].includes(user.role);
     if (!isOwner && !isStaff) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'You cannot access this slip.' });
-    if (!payment.slipFile) throw new NotFoundException({ code: 'SLIP_NOT_FOUND', message: 'No slip has been uploaded for this payment.' });
-    const absolute = resolve(this.uploadRoot, payment.slipFile);
-    if (!absolute.startsWith(this.uploadRoot + sep)) {
-      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Invalid slip path.' });
-    }
-    return { path: absolute, mime: payment.slipMime ?? 'application/octet-stream', filename: payment.slipOriginalName ?? 'slip' };
+    if (!payment.slipData) throw new NotFoundException({ code: 'SLIP_NOT_FOUND', message: 'No slip has been uploaded for this payment.' });
+    const data = Buffer.isBuffer(payment.slipData) ? payment.slipData : Buffer.from(payment.slipData as unknown as Uint8Array);
+    return { data, mime: payment.slipMime ?? 'application/octet-stream', filename: payment.slipOriginalName ?? 'slip' };
   }
 
   // ── Staff review ─────────────────────────────────────────────────────────
@@ -522,13 +500,13 @@ export class PaymentsService {
       const term = `%${query.search}%`;
       conditions.push(
         or(
-          like(payments.paymentNumber, term),
-          like(payments.reference, term),
-          like(payments.transferReference, term),
-          like(users.fullName, term),
-          like(users.email, term),
-          like(orders.orderNumber, term),
-          like(appointments.appointmentNumber, term),
+          ilike(payments.paymentNumber, term),
+          ilike(payments.reference, term),
+          ilike(payments.transferReference, term),
+          ilike(users.fullName, term),
+          ilike(users.email, term),
+          ilike(orders.orderNumber, term),
+          ilike(appointments.appointmentNumber, term),
         )!,
       );
     }
@@ -548,7 +526,7 @@ export class PaymentsService {
       .leftJoin(appointments, eq(appointments.id, payments.appointmentId))
       .innerJoin(users, eq(users.id, payments.customerId));
     const countBase = this.db
-      .select({ total: sql<number>`count(*)` })
+      .select({ total: sql<number>`count(*)::int` })
       .from(payments)
       .leftJoin(orders, eq(orders.id, payments.orderId))
       .leftJoin(appointments, eq(appointments.id, payments.appointmentId))
@@ -808,7 +786,7 @@ export class PaymentsService {
       transferReference: payment.transferReference,
       qrPayload: payment.qrPayload,
       qrDataUrl,
-      slipUrl: payment.slipFile ? `/api/v1/payments/${payment.id}/slip` : null,
+      slipUrl: payment.slipData ? `/api/v1/payments/${payment.id}/slip` : null,
       slipOriginalName: payment.slipOriginalName,
       submittedAt: payment.submittedAt ? payment.submittedAt.toISOString() : null,
       reviewedAt: payment.reviewedAt ? payment.reviewedAt.toISOString() : null,

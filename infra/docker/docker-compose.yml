@@ -2,37 +2,38 @@
 
 # Local development infrastructure:
 #   docker compose -f infra/docker/docker-compose.yml up -d
-# starts MySQL 8.4 (host port 3306) and Redis 7.4 (host port 6379).
+# starts PostgreSQL 18 (host port 5432) and Redis 7.4 (host port 6379).
 #
-# Full containerised stack (MySQL + Redis + API + web):
+# Full containerised stack (PostgreSQL + Redis + API + web):
 #   docker compose -f infra/docker/docker-compose.yml --profile full up -d --build
 #   docker compose -f infra/docker/docker-compose.yml --profile full run --rm api pnpm exec tsx src/db/seed.ts
 # The web app is then served at http://localhost:3000 and the API at http://localhost:3001.
+#
+# The hosted Netlify deployment uses Neon PostgreSQL instead of this Compose stack.
 
 services:
-  mysql:
-    image: mysql:8.4
+  postgres:
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-serein_root_dev}
-      MYSQL_DATABASE: serein
-      MYSQL_USER: serein
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-serein_dev}
+      POSTGRES_USER: serein
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-serein_dev}
+      POSTGRES_DB: serein
     command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_0900_ai_ci
-      - --default-time-zone=+00:00
+      - postgres
+      - -c
+      - timezone=UTC
     ports:
-      - '3306:3306'
+      - '5432:5432'
     volumes:
-      - serein_mysql_data:/var/lib/mysql
-      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+      - serein_postgres_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uroot', '-p${MYSQL_ROOT_PASSWORD:-serein_root_dev}']
+      test: ['CMD-SHELL', 'pg_isready -U serein -d serein']
       interval: 5s
       timeout: 5s
       retries: 24
-      start_period: 20s
+      start_period: 15s
 
   redis:
     image: redis:7.4-alpine
@@ -59,21 +60,22 @@ services:
       API_PORT: 3001
       API_PREFIX: api/v1
       WEB_ORIGIN: http://localhost:3000
-      DATABASE_URL: mysql://serein:${MYSQL_PASSWORD:-serein_dev}@mysql:3306/serein
+      DATABASE_URL: postgresql://serein:${POSTGRES_PASSWORD:-serein_dev}@postgres:5432/serein
+      DB_POOL_MAX: 10
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-this-demo-secret-before-any-real-deployment-0123456789}
       JWT_ACCESS_TTL_SECONDS: 900
       REFRESH_TOKEN_TTL_DAYS: 7
       COOKIE_SECURE: 'false'
       APP_TIMEZONE: Asia/Bangkok
-      UPLOAD_DIR: uploads
-      MAX_UPLOAD_BYTES: 5242880
+      MAX_UPLOAD_BYTES: 4194304
+      MAINTENANCE_SECRET: ${MAINTENANCE_SECRET:-local-maintenance-secret}
       PAYMENT_PROVIDER: sandbox
       SANDBOX_PROMPTPAY_ID: '0000000000000'
       ALLOW_SEED: 'true'
       ENABLE_JOBS: 'true'
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -95,5 +97,5 @@ services:
       - '3000:3000'
 
 volumes:
-  serein_mysql_data:
+  serein_postgres_data:
   serein_redis_data:

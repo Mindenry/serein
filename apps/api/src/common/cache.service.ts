@@ -9,10 +9,10 @@ export class CacheService implements OnApplicationShutdown {
   private readonly logger = new Logger(CacheService.name);
   private available = true;
 
-  constructor(@Inject(REDIS) private readonly redis: Redis) {}
+  constructor(@Inject(REDIS) private readonly redis: Redis | null) {}
 
   async get<T>(key: string): Promise<T | null> {
-    if (!this.available) return null;
+    if (!this.redis || !this.available) return null;
     try {
       const raw = await this.redis.get(key);
       return raw ? (JSON.parse(raw) as T) : null;
@@ -24,7 +24,7 @@ export class CacheService implements OnApplicationShutdown {
   }
 
   async set(key: string, value: unknown, ttlSeconds: number): Promise<void> {
-    if (!this.available) return;
+    if (!this.redis || !this.available) return;
     try {
       await this.redis.set(key, JSON.stringify(value), 'EX', ttlSeconds);
     } catch (error) {
@@ -34,7 +34,7 @@ export class CacheService implements OnApplicationShutdown {
   }
 
   async del(...keys: string[]): Promise<void> {
-    if (!this.available || keys.length === 0) return;
+    if (!this.redis || !this.available || keys.length === 0) return;
     try {
       await this.redis.del(...keys);
     } catch (error) {
@@ -43,16 +43,17 @@ export class CacheService implements OnApplicationShutdown {
     }
   }
 
-  async ping(): Promise<boolean> {
+  async ping(): Promise<'up' | 'down' | 'disabled'> {
+    if (!this.redis) return 'disabled';
     try {
-      return (await this.redis.ping()) === 'PONG';
+      return (await this.redis.ping()) === 'PONG' ? 'up' : 'down';
     } catch {
-      return false;
+      return 'down';
     }
   }
 
   onApplicationShutdown(): void {
-    this.redis.disconnect();
+    this.redis?.disconnect();
   }
 }
 
@@ -63,7 +64,8 @@ export class CacheService implements OnApplicationShutdown {
       provide: REDIS,
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const url = config.get<string>('REDIS_URL') ?? 'redis://localhost:6380';
+        const url = config.get<string>('REDIS_URL');
+        if (!url) return null;
         const client = new Redis(url, {
           maxRetriesPerRequest: 2,
           enableOfflineQueue: false,

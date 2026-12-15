@@ -53,7 +53,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       }
       if (!code) code = CODE_BY_STATUS[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'ERROR');
     } else {
-      // Drizzle wraps driver errors in DrizzleQueryError with the mysql2 error on `cause`.
+      // Drizzle wraps driver errors in DrizzleQueryError with the pg error on `cause`.
       const raw = exception as DriverError;
       const driver: DriverError = raw?.cause?.code ? raw.cause : raw;
       if (driver?.code === 'ER_DUP_ENTRY') {

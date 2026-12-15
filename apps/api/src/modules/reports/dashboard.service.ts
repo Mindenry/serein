@@ -120,7 +120,7 @@ export class DashboardService {
 
     const businessCondition = [eq(payments.businessId, actor.businessId)];
     const [pendingRow] = await this.db
-      .select({ count: sql<number>`count(*)`, sum: sql<string>`coalesce(sum(${payments.amount}), 0)` })
+      .select({ count: sql<number>`count(*)::int`, sum: sql<string>`coalesce(sum(${payments.amount}), 0)` })
       .from(payments)
       .where(and(...businessCondition, eq(payments.status, 'SUBMITTED')));
 
@@ -138,7 +138,7 @@ export class DashboardService {
 
     const [todayApptRows, upcomingRows, pendingApptRows] = await Promise.all([
       this.db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(appointments)
         .where(
           and(
@@ -149,18 +149,18 @@ export class DashboardService {
           ),
         ),
       this.db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(appointments)
         .where(and(...apptConditions, gte(appointments.startAt, now), inArray(appointments.status, ['PENDING_PAYMENT', 'PENDING_CONFIRMATION', 'CONFIRMED']))),
       this.db
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(appointments)
         .where(and(...apptConditions, eq(appointments.status, 'PENDING_PAYMENT'))),
     ]);
 
     const orderConditions = [eq(orders.businessId, actor.businessId)];
     const countOrders = async (extra: ReturnType<typeof eq>[] | any[]) => {
-      const [row] = await this.db.select({ count: sql<number>`count(*)` }).from(orders).where(and(...orderConditions, ...extra));
+      const [row] = await this.db.select({ count: sql<number>`count(*)::int` }).from(orders).where(and(...orderConditions, ...extra));
       return Number(row?.count ?? 0);
     };
     const [pendingOrders, toProcessOrders, todayOrders, rangeOrders] = await Promise.all([
@@ -196,7 +196,7 @@ export class DashboardService {
     const topProductRows = await this.db
       .select({
         productName: orderItems.productName,
-        quantity: sql<number>`sum(${orderItems.quantity})`,
+        quantity: sql<number>`sum(${orderItems.quantity})::int`,
         revenue: sql<string>`sum(${orderItems.lineTotal})`,
       })
       .from(orderItems)
@@ -210,13 +210,13 @@ export class DashboardService {
         ),
       )
       .groupBy(orderItems.productName)
-      .orderBy(desc(sql`sum(${orderItems.quantity})`))
+      .orderBy(desc(sql`sum(${orderItems.quantity})::int`))
       .limit(5);
 
     const popularServiceRows = await this.db
       .select({
         serviceName: appointments.serviceName,
-        bookings: sql<number>`count(*)`,
+        bookings: sql<number>`count(*)::int`,
         revenue: sql<string>`coalesce(sum(case when ${appointments.status} = 'COMPLETED' then ${appointments.totalAmount} else 0 end), 0)`,
       })
       .from(appointments)
@@ -229,7 +229,7 @@ export class DashboardService {
         ),
       )
       .groupBy(appointments.serviceName)
-      .orderBy(desc(sql`count(*)`))
+      .orderBy(desc(sql`count(*)::int`))
       .limit(5);
 
     // Revenue trend, bucketed by Asia/Bangkok calendar day.

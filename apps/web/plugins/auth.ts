@@ -16,23 +16,32 @@ export default defineNuxtPlugin(async () => {
   }
 
   const csrf = useCookie<string | null>('serein_csrf').value;
-  if (!csrf || !import.meta.server) {
+  if (!csrf) {
     auth.user.value = null;
     return;
   }
   try {
-    const cookieHeader = useRequestHeaders(['cookie']).cookie ?? '';
-    const response = await $fetch.raw<{ user: AuthUser }>(`${base}/auth/refresh`, {
-      method: 'POST',
-      headers: { cookie: cookieHeader, 'x-csrf-token': csrf },
-    });
-    // Forward rotated auth cookies from the API through the Nuxt SSR response to the browser.
-    const event = useRequestEvent();
-    const cookies = response.headers.getSetCookie?.() ?? [];
-    if (event) {
-      for (const cookie of cookies) appendResponseHeader(event, 'set-cookie', cookie);
+    if (import.meta.server) {
+      const cookieHeader = useRequestHeaders(['cookie']).cookie ?? '';
+      const response = await $fetch.raw<{ user: AuthUser }>(`${base}/auth/refresh`, {
+        method: 'POST',
+        headers: { cookie: cookieHeader, 'x-csrf-token': csrf },
+      });
+      // Forward rotated auth cookies from the API through the Nuxt SSR response to the browser.
+      const event = useRequestEvent();
+      const cookies = response.headers.getSetCookie?.() ?? [];
+      if (event) {
+        for (const cookie of cookies) appendResponseHeader(event, 'set-cookie', cookie);
+      }
+      auth.user.value = (response._data as { user: AuthUser } | undefined)?.user ?? null;
+    } else {
+      // Client-side (static SPA on Netlify): the browser sends the httpOnly cookies itself.
+      const response = await $fetch.raw<{ user: AuthUser }>(`${base}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'x-csrf-token': csrf },
+      });
+      auth.user.value = (response._data as { user: AuthUser } | undefined)?.user ?? null;
     }
-    auth.user.value = (response._data as { user: AuthUser } | undefined)?.user ?? null;
   } catch {
     auth.user.value = null;
   }

@@ -4,7 +4,7 @@ Everything in the demo dataset is synthetic. Names, phone numbers, email address
 
 ## Sign-in details
 
-All accounts sign in at <http://localhost:3000/login> (or `/api/v1/auth/login` directly). The seeded password hashes are Argon2id.
+All accounts sign in at <https://serein-studio.netlify.app/login> (hosted demo) or <http://localhost:3000/login> (local development), or call `/api/v1/auth/login` directly. Passwords are hashed with Argon2id; the API uses `hash-wasm` (WebAssembly), which verifies the same standard PHC hashes produced by node-argon2 when the seed was generated.
 
 | Role | Name | Email | Password | Lands on |
 | --- | --- | --- | --- | --- |
@@ -66,17 +66,18 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-`db:reset` recreates an empty database. You must run `db:migrate` and `db:seed` afterwards.
+`db:reset` drops and recreates the PostgreSQL database named in `DATABASE_URL` (it targets PostgreSQL and refuses the default `postgres` maintenance database). You must run `db:migrate` and `db:seed` afterwards. Do not point `DATABASE_URL` at a shared or production database when running reset. The hosted Neon database can be rebuilt by restoring a dump; see [DEPLOYMENT.md](DEPLOYMENT.md#database-migrations-and-seed-on-neon).
 
 `pnpm db:seed` on its own exits without changing data when the database already contains a business record. Seeding is allowed in non-production environments, or in production only when `ALLOW_SEED=true` is set explicitly.
 
 ## Demo limits and failure cases
 
 - **Sandbox payments.** The only payment provider is `sandbox`. PromptPay QR codes are demo payload strings, not payable EMVCo codes. Bank transfer instructions and card forms are labelled demo. Approving a payment moves application state and never moves real money.
+- **Hosted demo data.** The Netlify deployment stores its data in a Neon PostgreSQL database. End-to-end verification runs create real rows in that demo database; restore a dump if you need the original seed counts. The maintenance function runs every 5 minutes and expires stale holds and unpaid appointments automatically.
 - **Sign-in throttling.** Login allows 60 attempts per minute per IP; registration 20 per minute. If you hit the limit, wait a minute or restart the API to clear in-memory counters.
 - **Sessions.** Access tokens last 15 minutes and refresh tokens 7 days. Changing a password or using "sign out everywhere" invalidates existing sessions immediately.
 - **Locked out after a reset?** If the API is still running against an old connection pool after `db:reset`, restart it with `pnpm dev:api` so it reconnects and caches the fresh settings.
-- **Slips.** Uploaded files live under `UPLOAD_DIR` (`apps/api/uploads` by default). They are served only through the authorised slip endpoint, never as static files. A sample slip image for upload tests is at `apps/web/public/images/demo/sample-slip.png`.
+- **Slips.** Uploaded slips are stored in PostgreSQL (`payments.slip_data`) and served only through the authorised slip endpoint, never as static files. The limit is 4 MB (PNG, JPEG, WebP or PDF). A sample slip image for upload tests is at `apps/web/public/images/demo/sample-slip.png`.
 - **Admin roles do not shop or self-book.** Self-service holds, bookings, checkout and slip upload are restricted to `CUSTOMER` accounts. To walk through the customer journey, sign in as `customer@serein.example`. Admin roles manage existing appointments, orders and payments from `/admin`.
 
 ## Clean up before handing the machine on

@@ -1,6 +1,6 @@
 # Entity Relationship Diagram
 
-The schema is defined in [`apps/api/src/db/schema.ts`](../../apps/api/src/db/schema.ts) and applied through SQL migrations in `apps/api/drizzle/`. UUID-style `char(36)` keys are used throughout. Timestamps are UTC `datetime(3)`.
+The schema is defined in [`apps/api/src/db/schema.ts`](../../apps/api/src/db/schema.ts) and applied through SQL migrations in `apps/api/drizzle/` (PostgreSQL 18). UUID-style `varchar(36)` keys are used throughout. Timestamps are `timestamp(3) with time zone` (UTC instants). Payment slips are stored in `payments.slip_data` (`bytea`).
 
 ## Core identity, catalogue and scheduling
 

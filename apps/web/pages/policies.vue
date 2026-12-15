@@ -46,7 +46,7 @@ useSeoMeta({ description: 'SEREIN studio policies for bookings, deposits, delive
         <p>Members can redeem rewards from the Membership page. Points balances cannot go negative and concurrent redemptions are processed one at a time.</p>
 
         <h2>Privacy and data</h2>
-        <p>This demo stores the information you enter (account details, addresses, orders, bookings, uploaded sample slips and contact messages) in its own MySQL database. Passwords are hashed with Argon2id. Session cookies are httpOnly and state-changing requests require a CSRF token. Uploaded slips are served only to the customer who owns the payment and to authorised studio staff. Do not upload real bank slips or sensitive documents to this demonstration.</p>
+        <p>This demo stores the information you enter (account details, addresses, orders, bookings, uploaded sample slips and contact messages) in its own PostgreSQL database. Passwords are hashed with Argon2id. Session cookies are httpOnly and state-changing requests require a CSRF token. Uploaded slips are served only to the customer who owns the payment and to authorised studio staff. Do not upload real bank slips or sensitive documents to this demonstration.</p>
 
         <h2>Contact</h2>
         <p>Questions about these policies can be sent through the <NuxtLink to="/contact" style="text-decoration: underline; text-underline-offset: 3px">contact page</NuxtLink>.</p>

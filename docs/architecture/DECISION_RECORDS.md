@@ -16,11 +16,11 @@ Format: **Context → Decision → Consequences → Status**. All records are `A
 
 ---
 
-## ADR-002 — MySQL 8.4 with Drizzle SQL migrations; money as decimal + integer satang
+## ADR-002 — PostgreSQL 18 with Drizzle SQL migrations; money as decimal + integer satang (amended by ADR-015)
 
-**Context.** The brief requires MySQL 8, decimal monetary types, no floating-point arithmetic and migration-based schema control.
+**Context.** The original brief required MySQL 8, decimal monetary types, no floating-point arithmetic and migration-based schema control. The first build used MySQL 8.4 with `mysql2`; the data layer moved to PostgreSQL 18 when Netlify could not host MySQL (see ADR-015). Decimal money, integer-satang arithmetic and migration control are unchanged.
 
-**Decision.** Use `DECIMAL(12,2)` columns for all money, returned as strings by mysql2. Convert to integer satang via `toMinor` for every calculation. Percentages are stored as `DECIMAL(12,2)` and converted to basis points before multiplication. The API never trusts client-supplied prices; totals are always recomputed. Schema changes use `drizzle-kit generate` SQL migrations, applied by `drizzle-orm/mysql2/migrator`.
+**Decision.** Use `DECIMAL(12,2)` (`numeric`) columns for all money, returned as strings by `pg`. Convert to integer satang via `toMinor` for every calculation. Percentages are stored as `DECIMAL(12,2)` and converted to basis points before multiplication. The API never trusts client-supplied prices; totals are always recomputed. Schema changes use `drizzle-kit generate` SQL migrations (`drizzle-orm/pg-core`), applied by `drizzle-orm/node-postgres/migrator`.
 
 **Consequences.** No floating-point drift in totals, discounts, refunds or points. `toMinor(number)` rejects values with binary drift or more than two decimals. Drizzle never auto-pushes schema in production.
 
@@ -32,7 +32,7 @@ Format: **Context → Decision → Consequences → Status**. All records are `A
 
 **Context.** Six fixed roles exist (SUPER_ADMIN, OWNER, MANAGER, RECEPTIONIST, STAFF, CUSTOMER). The brief asks for roles and permissions and backend enforcement. A dynamic role/permission editor was not requested and would add a second source of truth for authorization.
 
-**Decision.** Store `users.role` as a MySQL enum, keep the permission catalogue and grants in `packages/shared/src/permissions.ts`, and enforce with `@Roles(...)` / `@RequirePermissions(...)` guards on every protected handler. The UI mirrors the same matrix to hide unavailable actions.
+**Decision.** Store `users.role` as a `text` column constrained by TypeScript/Drizzle enums (originally a MySQL enum), keep the permission catalogue and grants in `packages/shared/src/permissions.ts`, and enforce with `@Roles(...)` / `@RequirePermissions(...)` guards on every protected handler. The UI mirrors the same matrix to hide unavailable actions.
 
 **Consequences.** Authorization is explicit, testable and identical on both sides. Changing access rules requires a code change and deployment (no admin UI for roles). STAFF deliberately has no admin-dashboard permission and uses `/staff`.
 
@@ -42,7 +42,7 @@ Format: **Context → Decision → Consequences → Status**. All records are `A
 
 ## ADR-004 — Booking concurrency: staff-row lock + READ COMMITTED revalidation
 
-**Context.** MySQL has no exclusion constraint over time ranges. Two customers must never hold or book overlapping time for the same practitioner. A first implementation used `SELECT … FOR UPDATE` on the staff row with the default `REPEATABLE READ`, but consistent reads inside the waiting transaction kept their earlier snapshot and did not see the winner's hold — the concurrency test caught two successful holds.
+**Context.** The database has no portable exclusion constraint over time ranges that fits the service buffers and break rules. Two customers must never hold or book overlapping time for the same practitioner. A first implementation used `SELECT … FOR UPDATE` on the staff row with the default `REPEATABLE READ`, but consistent reads inside the waiting transaction kept their earlier snapshot and did not see the winner's hold — the concurrency test caught two successful holds.
 
 **Decision.** All writers that occupy a staff calendar acquire a `FOR UPDATE` lock on the relevant `staff_profiles` row(s) in ascending id order. Booking hold creation, appointment confirmation and rescheduling run in transactions with `isolationLevel: 'read committed'` so that after acquiring the lock, availability revalidation sees the latest committed holds/appointments/rota changes.
 
@@ -71,7 +71,7 @@ Format: **Context → Decision → Consequences → Status**. All records are `A
 **Context.** The stack is NestJS, not a Next.js/Better Auth setup. The brief lists specific security requirements: Argon2id, short-lived access tokens, secure refresh handling, rotation, session revocation, CSRF and rate limiting.
 
 **Decision.** Implement auth directly in NestJS:
-- Argon2id hashes; generic invalid-credential error with a dummy verify for unknown emails.
+- Argon2id hashes via `hash-wasm` (WebAssembly; `memorySize=19456` KiB, `iterations=2`, `parallelism=1`), producing standard PHC strings compatible with the node-argon2 hashes used in the original seed; generic invalid-credential error with a dummy verify for unknown emails. The switch to WASM removed the native binary from the Netlify function bundle.
 - 15-minute access JWT delivered only as an `httpOnly` cookie; no token in JSON.
 - 7-day refresh token stored hashed, grouped in a family, rotated on every use; replay of a revoked token revokes the whole family.
 - Access cookies are stateless; `users.session_invalid_before` (compared with a millisecond `iatMs` claim) makes password change and logout-all revoke outstanding access tokens immediately. Single-session logout revokes the refresh family and clears cookies; the access cookie is short-lived and unusable after the browser clears it.
@@ -119,13 +119,13 @@ Format: **Context → Decision → Consequences → Status**. All records are `A
 
 ---
 
-## ADR-010 — Nuxt full-stack frontend with an internal `/api/**` proxy
+## ADR-010 — Nuxt full-stack frontend with a same-origin `/api/**` path (amended by ADR-015)
 
-**Context.** API cookies set directly by `localhost:3001` would still be first-party for `localhost` in development but cross-site in a split-domain production deployment; browser CORS and cookie domains add friction.
+**Context.** API cookies set directly by `localhost:3001` would be cross-site from the web origin; browser CORS and cookie domains add friction.
 
-**Decision.** The browser always calls `/api/v1/**` on the Nuxt origin. `server/api/[...path].ts` proxies to `NUXT_API_INTERNAL_URL` with `proxyRequest`, preserving methods, headers, bodies, cookies and `Set-Cookie`. SSR fetches use Nuxt's internal fetch; the auth plugin forwards rotated refresh cookies from the SSR refresh call to the browser.
+**Decision.** The browser always calls `/api/v1/**` on the web origin. Locally, `server/api/[...path].ts` proxies to `NUXT_API_INTERNAL_URL` with `proxyRequest`, preserving methods, headers, bodies, cookies and `Set-Cookie`; SSR fetches use Nuxt's internal fetch and the auth plugin forwards rotated refresh cookies from the SSR refresh call to the browser. On Netlify, `netlify.toml` rewrites `/api/*` to the API function on the same origin, and the SPA auth plugin refreshes the session client-side (the browser sends its own cookies).
 
-**Consequences.** Cookies are first-party, CORS is not needed for the web app (CORS is still configured on the API for other clients), and the HTTP-only API can stay private. Web and API must share the same public origin (via this proxy or a reverse proxy).
+**Consequences.** Cookies are first-party in both modes, CORS is not needed for the web app (CORS is still configured on the API for other clients), and the API can stay private or serverless. Web and API must share the same public origin (via the local proxy, Netlify rewrite or a reverse proxy).
 
 **Status.** Accepted.
 
@@ -148,15 +148,15 @@ These definitions are returned by the API and displayed above every report on th
 
 ---
 
-## ADR-012 — Local disk for slips with private streaming endpoint
+## ADR-012 — Payment slips stored in PostgreSQL with a private streaming endpoint (superseded local-disk version)
 
-**Context.** Object storage is an external dependency not available in local/demo environments, but slips must remain private.
+**Context.** Slips must remain private and consistent with the payment row. The first implementation wrote files to local disk (`UPLOAD_DIR`), which does not work on stateless Netlify Functions and complicates backups.
 
-**Decision.** Store validated slips under `UPLOAD_DIR/payments/<paymentId>-<uuid>.<ext>` with random names; never expose `UPLOAD_DIR` statically. `GET /api/v1/payments/:id/slip` checks the session and either ownership or an admin/receptionist role, resolves the path inside the upload root, sets `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`, then streams the file. Orphaned files are removed if the DB transaction fails.
+**Decision.** Store validated slip bytes in `payments.slip_data` (`bytea`) with metadata (`slip_file` logical name, `slip_mime`, `slip_original_name`), subject to a 4 MB limit (fits Netlify's 6 MB buffered request cap including base64 overhead). `GET /api/v1/payments/:id/slip` checks the session and either ownership or an admin/receptionist role, sets `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`, and sends the bytes from the row. Magic-byte validation (PNG/JPEG/WebP/PDF) runs before storage.
 
-**Consequences.** Simple local operation; a multi-instance deployment needs a shared volume or an object-storage adapter. PDF slips are rendered in an iframe on the admin side and opened only by authorised staff.
+**Consequences.** Slips are backed up atomically with payments, require no volume or external bucket, and work on serverless runtimes. PDF slips are rendered in an iframe on the admin side and opened only by authorised staff. The upload limit is 4 MB. Large slip volumes would justify moving bytes to object storage later.
 
-**Status.** Accepted.
+**Status.** Accepted (supersedes the local-disk approach).
 
 ---
 
@@ -166,9 +166,9 @@ These definitions are returned by the API and displayed above every report on th
 
 **Decision.** Register repeatable BullMQ jobs from `JobsScheduler` at startup on the `maintenance` queue. Tests disable jobs with `ENABLE_JOBS=false` and invoke service methods directly where time travel is needed. The API adds worker error listeners so Redis outages log warnings instead of crashing the process.
 
-**Consequences.** One fewer deployable. Jobs run in the API process; with multiple replicas BullMQ idempotency and unique indexes protect against duplicate effects (reminders use `reminder_sent_at`, points lots use `expired_at`). Redis is required for readiness and job reliability.
+**Consequences.** One fewer deployable. Jobs run in the API process; with multiple replicas BullMQ idempotency and unique indexes protect against duplicate effects (reminders use `reminder_sent_at`, points lots use `expired_at`). Redis is optional: when `REDIS_URL` is empty the cache no-ops and `ENABLE_JOBS=false` skips registering BullMQ entirely. Readiness reports `redis: "disabled"` and remains 200 when the database is up. On Netlify the same jobs are exposed through the secret-protected maintenance endpoint and invoked by a scheduled function (ADR-015).
 
-**Status.** Accepted.
+**Status.** Accepted (amended by ADR-015).
 
 ---
 
@@ -179,5 +179,24 @@ These definitions are returned by the API and displayed above every report on th
 **Decision.** Use semantic CSS custom properties, a small set of reusable primitives and hand-written component styles, with self-hosted fonts (Instrument Serif, IBM Plex Sans, IBM Plex Sans Thai). No component/CSS framework is used.
 
 **Consequences.** Full control over the brand and dense admin layout; styling discipline is manual. Screenshots are captured in `docs/screenshots` as visual evidence.
+
+**Status.** Accepted.
+
+---
+
+## ADR-015 — Netlify deployment: static SPA, single API function, Neon PostgreSQL, scheduled maintenance
+
+**Context.** The owner asked for the application to be complete, deployed, and usable at a Netlify URL. On the available Netlify account (free plan), APIs for Netlify DB and Netlify Server returned "not available"; classic Netlify Functions and static hosting are available. Netlify does not provide MySQL or a persistent Redis service.
+
+**Decision.**
+- Deploy the web app as a static SPA built with `nuxt generate` (`NUXT_SPA=true`), published from `apps/web/.output/public`, with an index fallback. Local development and Docker keep SSR.
+- Package the NestJS API as one Netlify Function (`api`) built from compiled `apps/api/dist/serverless.js` wrapped in `serverless-http`. `netlify.toml` rewrites `/api/*` to it; Nest keeps its `/api/v1` prefix.
+- Move the database from MySQL 8.4 to PostgreSQL 18 (Neon in production, provisioned as a free Marketplace resource through the Vercel account already authenticated on this machine). Use `pg` with TLS verification, `DB_POOL_MAX=3` and a pooled Neon connection string.
+- Move password hashing to `hash-wasm` Argon2id so the function bundle contains no native module, and bundle the function with esbuild (`scripts/build-netlify-functions.mjs`), stubbing unused optional NestJS peers.
+- Move slips into PostgreSQL `bytea` (ADR-012) so functions are stateless.
+- Disable Redis/BullMQ in production (`ENABLE_JOBS=false`, `REDIS_URL` empty). Add `MaintenanceService` and `POST /api/v1/internal/maintenance` guarded by `MAINTENANCE_SECRET`; a scheduled Netlify Function (`maintenance.mts`, `*/5 * * * *`) calls it.
+- Deploy with `scripts/deploy-netlify.mjs`: build, stage outside the git repo, then `netlify deploy --prod --no-build` using stored CLI auth.
+
+**Consequences.** A working public deployment at <https://serein-studio.netlify.app> with no external accounts beyond the Netlify and Vercel accounts already present on the machine. Costs: no SSR on the hosted site, cold starts and a 4 MB slip limit on functions, 5-minute maintenance granularity, per-instance rate limits, no Redis cache, and reliance on Neon's free-plan limits. The repository keeps the same domain code; PostgreSQL is now the only supported database and the Compose/Docker setup uses PostgreSQL 18.
 
 **Status.** Accepted.

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import * as argon2 from 'argon2';
+import { hashPassword } from '../../common/password';
 import { DateTime } from 'luxon';
 import { BUSINESS_TIMEZONE, timeToMinutes } from '@serein/shared';
 import { DB } from '../../db/client';
@@ -106,7 +106,7 @@ export class StaffService {
     if (!branch) throw new ConflictException({ code: 'BRANCH_NOT_FOUND', message: 'No active branch is configured.' });
     const serviceIds: string[] = [...new Set<string>(input.serviceIds ?? [])];
     await this.assertServices(actor.businessId, serviceIds);
-    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    const passwordHash = await hashPassword(input.password);
     const userId = randomUUID();
     const staffId = randomUUID();
     await this.db.transaction(async (tx) => {

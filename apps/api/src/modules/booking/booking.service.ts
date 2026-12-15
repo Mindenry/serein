@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, gt, gte, inArray, like, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, ilike, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { DateTime } from 'luxon';
 import { randomUUID } from 'node:crypto';
 import {
@@ -425,7 +425,7 @@ export class BookingService {
       .update(bookingHolds)
       .set({ status: 'EXPIRED' })
       .where(and(eq(bookingHolds.status, 'ACTIVE'), lte(bookingHolds.expiresAt, now)));
-    return result[0].affectedRows;
+    return result.rowCount ?? 0;
   }
 
   // ── Appointments ─────────────────────────────────────────────────────────
@@ -733,7 +733,7 @@ export class BookingService {
     if (query.status) conditions.push(sql`${appointments.status} = ${query.status}`);
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(appointments.appointmentNumber, term), like(users.fullName, term), like(users.email, term), like(appointments.serviceName, term))!);
+      conditions.push(or(ilike(appointments.appointmentNumber, term), ilike(users.fullName, term), ilike(users.email, term), ilike(appointments.serviceName, term))!);
     }
     return this.paginatedAppointments(and(...conditions), query.page, query.limit, true);
   }
@@ -754,7 +754,7 @@ export class BookingService {
       .innerJoin(staffProfiles, eq(staffProfiles.id, appointments.staffId))
       .innerJoin(users, eq(users.id, appointments.customerId));
     const countBase = this.db
-      .select({ total: sql<number>`count(*)` })
+      .select({ total: sql<number>`count(*)::int` })
       .from(appointments)
       .innerJoin(services, eq(services.id, appointments.serviceId))
       .innerJoin(staffProfiles, eq(staffProfiles.id, appointments.staffId))

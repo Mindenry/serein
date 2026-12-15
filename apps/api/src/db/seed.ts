@@ -1,4 +1,4 @@
-import * as argon2 from 'argon2';
+import { hashPassword } from '../common/password';
 import { DateTime } from 'luxon';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -153,11 +153,11 @@ async function seed(): Promise<void> {
     const atLocal = (dayOffset: number, minutes: number): Date => today.plus({ days: dayOffset, minutes }).toUTC().toJSDate();
 
     const hashes = {
-      owner: await argon2.hash('Owner@12345!', { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 }),
-      manager: await argon2.hash('Manager@12345!', { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 }),
-      receptionist: await argon2.hash('Reception@12345!', { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 }),
-      staff: await argon2.hash('Staff@12345!', { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 }),
-      customer: await argon2.hash('Customer@12345!', { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 }),
+      owner: await hashPassword('Owner@12345!'),
+      manager: await hashPassword('Manager@12345!'),
+      receptionist: await hashPassword('Reception@12345!'),
+      staff: await hashPassword('Staff@12345!'),
+      customer: await hashPassword('Customer@12345!'),
     };
 
     await db.transaction(async (tx) => {

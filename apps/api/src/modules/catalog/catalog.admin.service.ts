@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, like, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ilike, ne, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { slugify, toMinor } from '@serein/shared';
 import { DB } from '../../db/client';
@@ -36,7 +36,7 @@ export class CatalogAdminService {
         imageUrl: productCategories.imageUrl,
         sortOrder: productCategories.sortOrder,
         isActive: productCategories.isActive,
-        productCount: sql<number>`(select count(*) from ${products} where ${products.categoryId} = ${productCategories.id})`,
+        productCount: sql<number>`(select count(*)::int from ${products} where ${products.categoryId} = ${productCategories.id})`,
       })
       .from(productCategories)
       .where(eq(productCategories.businessId, actor.businessId))
@@ -93,7 +93,7 @@ export class CatalogAdminService {
       .where(and(eq(productCategories.id, id), eq(productCategories.businessId, actor.businessId)))
       .limit(1);
     if (!existing) throw new NotFoundException({ code: 'CATEGORY_NOT_FOUND', message: 'Category not found.' });
-    const [used] = await this.db.select({ count: sql<number>`count(*)` }).from(products).where(eq(products.categoryId, id));
+    const [used] = await this.db.select({ count: sql<number>`count(*)::int` }).from(products).where(eq(products.categoryId, id));
     if (Number(used?.count ?? 0) > 0) {
       throw new ConflictException({ code: 'CATEGORY_IN_USE', message: 'This category still contains products. Move or archive them first.' });
     }
@@ -107,7 +107,7 @@ export class CatalogAdminService {
     const conditions = [eq(products.businessId, actor.businessId)];
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(products.name, term), like(products.shortDescription, term))!);
+      conditions.push(or(ilike(products.name, term), ilike(products.shortDescription, term))!);
     }
     if (query.categoryId) conditions.push(eq(products.categoryId, query.categoryId));
     if (query.status === 'active') conditions.push(eq(products.isActive, true));
@@ -133,7 +133,7 @@ export class CatalogAdminService {
         .orderBy(desc(products.createdAt))
         .limit(query.limit)
         .offset((query.page - 1) * query.limit),
-      this.db.select({ total: sql<number>`count(*)` }).from(products).where(where),
+      this.db.select({ total: sql<number>`count(*)::int` }).from(products).where(where),
     ]);
     const ids = rows.map((row) => row.id);
     const variants = ids.length
@@ -363,7 +363,7 @@ export class CatalogAdminService {
         imageUrl: serviceCategories.imageUrl,
         sortOrder: serviceCategories.sortOrder,
         isActive: serviceCategories.isActive,
-        serviceCount: sql<number>`(select count(*) from ${services} where ${services.categoryId} = ${serviceCategories.id})`,
+        serviceCount: sql<number>`(select count(*)::int from ${services} where ${services.categoryId} = ${serviceCategories.id})`,
       })
       .from(serviceCategories)
       .where(eq(serviceCategories.businessId, actor.businessId))
@@ -420,7 +420,7 @@ export class CatalogAdminService {
       .where(and(eq(serviceCategories.id, id), eq(serviceCategories.businessId, actor.businessId)))
       .limit(1);
     if (!existing) throw new NotFoundException({ code: 'CATEGORY_NOT_FOUND', message: 'Category not found.' });
-    const [used] = await this.db.select({ count: sql<number>`count(*)` }).from(services).where(eq(services.categoryId, id));
+    const [used] = await this.db.select({ count: sql<number>`count(*)::int` }).from(services).where(eq(services.categoryId, id));
     if (Number(used?.count ?? 0) > 0) {
       throw new ConflictException({ code: 'CATEGORY_IN_USE', message: 'This category still contains services. Move or archive them first.' });
     }
@@ -434,7 +434,7 @@ export class CatalogAdminService {
     const conditions = [eq(services.businessId, actor.businessId)];
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(services.name, term), like(services.shortDescription, term))!);
+      conditions.push(or(ilike(services.name, term), ilike(services.shortDescription, term))!);
     }
     if (query.categoryId) conditions.push(eq(services.categoryId, query.categoryId));
     if (query.status === 'active') conditions.push(eq(services.isActive, true));
@@ -456,7 +456,7 @@ export class CatalogAdminService {
         depositAmount: services.depositAmount,
         isActive: services.isActive,
         isFeatured: services.isFeatured,
-        assignedStaff: sql<number>`(select count(*) from ${staffServices} where ${staffServices.serviceId} = ${services.id})`,
+        assignedStaff: sql<number>`(select count(*)::int from ${staffServices} where ${staffServices.serviceId} = ${services.id})`,
       })
       .from(services)
       .innerJoin(serviceCategories, eq(serviceCategories.id, services.categoryId))

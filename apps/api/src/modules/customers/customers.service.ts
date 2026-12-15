@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { and, desc, eq, isNull, like, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, ilike, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import * as argon2 from 'argon2';
+import { hashPassword, verifyPassword } from '../../common/password';
 import { toMinor } from '@serein/shared';
 import { DB } from '../../db/client';
 import type { Database } from '../../db/client';
@@ -71,7 +71,7 @@ export class CustomersService {
       await tx
         .insert(customerProfiles)
         .values({ id: randomUUID(), userId: user.id })
-        .onDuplicateKeyUpdate({ set: { updatedAt: new Date() } });
+        .onConflictDoUpdate({ target: customerProfiles.userId, set: { updatedAt: new Date() } });
       if (input.dateOfBirth !== undefined || input.marketingOptIn !== undefined || input.notes !== undefined) {
         await tx
           .update(customerProfiles)
@@ -93,12 +93,12 @@ export class CustomersService {
   async changePassword(user: AuthUser, input: { currentPassword: string; newPassword: string }, meta: RequestMeta) {
     const [row] = await this.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, user.id)).limit(1);
     if (!row) throw new NotFoundException({ code: 'PROFILE_NOT_FOUND', message: 'Profile not found.' });
-    const valid = await argon2.verify(row.passwordHash, input.currentPassword).catch(() => false);
+    const valid = await verifyPassword(row.passwordHash, input.currentPassword);
     if (!valid) throw new UnauthorizedException({ code: 'INVALID_PASSWORD', message: 'Current password is incorrect.' });
-    if (await argon2.verify(row.passwordHash, input.newPassword).catch(() => false)) {
+    if (await verifyPassword(row.passwordHash, input.newPassword)) {
       throw new ConflictException({ code: 'PASSWORD_REUSED', message: 'Choose a password different from your current one.' });
     }
-    const passwordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    const passwordHash = await hashPassword(input.newPassword);
     await this.db.transaction(async (tx) => {
       await tx.update(users).set({ passwordHash, sessionInvalidBefore: new Date() }).where(eq(users.id, user.id));
       // Revoke every refresh session after a password change.
@@ -137,7 +137,7 @@ export class CustomersService {
   async createAddress(user: AuthUser, input: Record<string, any>, meta: RequestMeta) {
     const id = randomUUID();
     await this.db.transaction(async (tx) => {
-      const [existing] = await tx.select({ count: sql<number>`count(*)` }).from(customerAddresses).where(eq(customerAddresses.customerId, user.id));
+      const [existing] = await tx.select({ count: sql<number>`count(*)::int` }).from(customerAddresses).where(eq(customerAddresses.customerId, user.id));
       const makeDefault = Boolean(input.isDefault) || Number(existing?.count ?? 0) === 0;
       if (makeDefault) await tx.update(customerAddresses).set({ isDefault: false }).where(eq(customerAddresses.customerId, user.id));
       await tx.insert(customerAddresses).values({
@@ -222,13 +222,13 @@ export class CustomersService {
     const conditions = [eq(users.businessId, actor.businessId), eq(users.role, 'CUSTOMER')];
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(users.fullName, term), like(users.email, term), like(users.phone, term))!);
+      conditions.push(or(ilike(users.fullName, term), ilike(users.email, term), ilike(users.phone, term))!);
     }
     if (query.status === 'active') conditions.push(eq(users.isActive, true));
     if (query.status === 'inactive') conditions.push(eq(users.isActive, false));
     const where = and(...conditions);
-    const orderCountSql = sql<number>`(select count(*) from ${orders} where ${orders.customerId} = ${users.id})`;
-    const appointmentCountSql = sql<number>`(select count(*) from ${appointments} where ${appointments.customerId} = ${users.id})`;
+    const orderCountSql = sql<number>`(select count(*)::int from ${orders} where ${orders.customerId} = ${users.id})`;
+    const appointmentCountSql = sql<number>`(select count(*)::int from ${appointments} where ${appointments.customerId} = ${users.id})`;
     const spentSql = sql<string>`coalesce((select sum(${orders.total}) from ${orders} where ${orders.customerId} = ${users.id} and ${orders.status} in ('PAID','PROCESSING','READY_FOR_PICKUP','SHIPPED','COMPLETED')), 0)`;
     const [rows, countRows] = await Promise.all([
       this.db
@@ -253,7 +253,7 @@ export class CustomersService {
         .orderBy(desc(users.createdAt))
         .limit(query.limit)
         .offset((query.page - 1) * query.limit),
-      this.db.select({ total: sql<number>`count(*)` }).from(users).where(where),
+      this.db.select({ total: sql<number>`count(*)::int` }).from(users).where(where),
     ]);
     const total = Number(countRows[0]?.total ?? 0);
     return {
@@ -346,7 +346,10 @@ export class CustomersService {
         })
         .where(eq(users.id, id));
       if (input.notes !== undefined || input.marketingOptIn !== undefined) {
-        await tx.insert(customerProfiles).values({ id: randomUUID(), userId: id }).onDuplicateKeyUpdate({ set: { updatedAt: new Date() } });
+        await tx
+      .insert(customerProfiles)
+      .values({ id: randomUUID(), userId: id })
+      .onConflictDoUpdate({ target: customerProfiles.userId, set: { updatedAt: new Date() } });
         await tx
           .update(customerProfiles)
           .set({

@@ -6,7 +6,10 @@ export const envSchema = z.object({
   API_PREFIX: z.string().default('api/v1'),
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  REDIS_URL: z.string().min(1).default('redis://localhost:6380'),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(15),
+  /** Leave empty to run without Redis (cache disabled, reminders handled by the maintenance endpoint). */
+  REDIS_URL: z.string().optional().default(''),
+  MAINTENANCE_SECRET: z.string().optional().default(''),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
@@ -17,8 +20,7 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   APP_TIMEZONE: z.string().default('Asia/Bangkok'),
-  UPLOAD_DIR: z.string().default('uploads'),
-  MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(20_971_520).default(5_242_880),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(20_971_520).default(4_194_304),
   PAYMENT_PROVIDER: z.enum(['sandbox']).default('sandbox'),
   SANDBOX_PROMPTPAY_ID: z.string().regex(/^\d{10,15}$/).default('0000000000000'),
   ALLOW_SEED: z

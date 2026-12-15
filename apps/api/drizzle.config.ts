@@ -3,9 +3,9 @@ import { defineConfig } from 'drizzle-kit';
 export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
-  dialect: 'mysql',
+  dialect: 'postgresql',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'mysql://root:serein_root_dev@localhost:3307/serein',
+    url: process.env.DATABASE_URL ?? 'postgresql://serein:serein_dev@localhost:5432/serein',
   },
   verbose: true,
   strict: true,

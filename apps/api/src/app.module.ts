@@ -21,6 +21,7 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { HealthModule } from './modules/health/health.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { JobsModule } from './modules/jobs/jobs.module';
+import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { MembershipModule } from './modules/membership/membership.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OrdersModule } from './modules/orders/orders.module';
@@ -43,6 +44,11 @@ function redisConnection(url: string) {
   };
 }
 
+// Jobs require a persistent Redis connection, which serverless runtimes do not have.
+// When ENABLE_JOBS=false the queue and worker are not registered at all, and the
+// maintenance endpoint (called by a scheduled function) performs the same work.
+const jobsEnabled = process.env.ENABLE_JOBS !== 'false';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -51,13 +57,17 @@ function redisConnection(url: string) {
       validate: validateEnv,
     }),
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }]),
-    BullModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        connection: redisConnection(config.get<string>('REDIS_URL') ?? 'redis://localhost:6380'),
-        prefix: 'serein',
-      }),
-    }),
+    ...(jobsEnabled
+      ? [
+          BullModule.forRootAsync({
+            inject: [ConfigService],
+            useFactory: (config: ConfigService) => ({
+              connection: redisConnection(config.get<string>('REDIS_URL') || 'redis://localhost:6380'),
+              prefix: 'serein',
+            }),
+          }),
+        ]
+      : []),
     DatabaseModule,
     CacheModule,
     AuditModule,
@@ -75,7 +85,8 @@ function redisConnection(url: string) {
     StaffModule,
     CustomersModule,
     ReportsModule,
-    JobsModule,
+    MaintenanceModule,
+    ...(jobsEnabled ? [JobsModule] : []),
   ],
   providers: [
     // Guard order matters: throttle → CSRF → authentication → role → permission.

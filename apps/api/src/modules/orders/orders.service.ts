@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, gte, inArray, like, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, ilike, lte, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { ORDER_STATUSES, ORDER_TRANSITIONS, toMinor, type OrderStatus } from '@serein/shared';
 import { DB } from '../../db/client';
@@ -452,7 +452,7 @@ export class OrdersService {
   async listMine(user: AuthUser, query: { page: number; limit: number; search?: string; status?: string }) {
     const conditions = [eq(orders.customerId, user.id)];
     if (query.status) conditions.push(sql`${orders.status} = ${query.status}`);
-    if (query.search) conditions.push(like(orders.orderNumber, `%${query.search}%`));
+    if (query.search) conditions.push(ilike(orders.orderNumber, `%${query.search}%`));
     return this.paginatedList(and(...conditions), query.page, query.limit);
   }
 
@@ -474,13 +474,13 @@ export class OrdersService {
     if (query.to) conditions.push(lte(orders.createdAt, new Date(`${query.to}T23:59:59.999+07:00`)));
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(orders.orderNumber, term), like(users.fullName, term), like(users.email, term))!);
+      conditions.push(or(ilike(orders.orderNumber, term), ilike(users.fullName, term), ilike(users.email, term))!);
     }
     return this.paginatedList(and(...conditions), query.page, query.limit, true);
   }
 
   private async paginatedList(where: any, page: number, limit: number, withCustomer = false) {
-    const itemCountSql = sql<number>`(select coalesce(sum(${orderItems.quantity}), 0) from ${orderItems} where ${orderItems.orderId} = ${orders.id})`;
+    const itemCountSql = sql<number>`(select coalesce(sum(${orderItems.quantity})::int, 0) from ${orderItems} where ${orderItems.orderId} = ${orders.id})`;
     const base = this.db
       .select({
         order: orders,
@@ -490,7 +490,7 @@ export class OrdersService {
       })
       .from(orders)
       .innerJoin(users, eq(users.id, orders.customerId));
-    const countBase = this.db.select({ total: sql<number>`count(*)` }).from(orders).innerJoin(users, eq(users.id, orders.customerId));
+    const countBase = this.db.select({ total: sql<number>`count(*)::int` }).from(orders).innerJoin(users, eq(users.id, orders.customerId));
     const [rows, countRows] = await Promise.all([
       base.where(where).orderBy(desc(orders.createdAt)).limit(limit).offset((page - 1) * limit),
       countBase.where(where),

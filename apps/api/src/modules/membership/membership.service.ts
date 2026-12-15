@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, like, or, sql, isNull, lte } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql, isNull, lte } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { MEMBERSHIP_TIER_THRESHOLDS, type LoyaltyTier } from '@serein/shared';
 import { DB } from '../../db/client';
@@ -401,7 +401,7 @@ export class MembershipService {
     const conditions = [eq(users.businessId, actor.businessId), eq(users.role, 'CUSTOMER')];
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(users.fullName, term), like(users.email, term))!);
+      conditions.push(or(ilike(users.fullName, term), ilike(users.email, term))!);
     }
     const where = and(...conditions);
     const [rows, countRows] = await Promise.all([
@@ -424,7 +424,7 @@ export class MembershipService {
         .limit(query.limit)
         .offset((query.page - 1) * query.limit),
       this.db
-        .select({ total: sql<number>`count(*)` })
+        .select({ total: sql<number>`count(*)::int` })
         .from(memberships)
         .innerJoin(users, eq(users.id, memberships.customerId))
         .where(where),

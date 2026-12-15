@@ -1,14 +1,8 @@
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
-import { and, eq, gt, isNull, lt } from 'drizzle-orm';
-import { DB } from '../../db/client';
-import type { Database } from '../../db/client';
-import { appointments } from '../../db/schema';
-import { BookingService } from '../booking/booking.service';
-import { MembershipService } from '../membership/membership.service';
-import { NotificationsService } from '../notifications/notifications.service';
+import { MaintenanceService } from '../maintenance/maintenance.service';
 
 export const MAINTENANCE_QUEUE = 'maintenance';
 
@@ -47,12 +41,7 @@ export class JobsScheduler implements OnModuleInit {
 export class MaintenanceProcessor extends WorkerHost {
   private readonly logger = new Logger(MaintenanceProcessor.name);
 
-  constructor(
-    @Inject(DB) private readonly db: Database,
-    private readonly booking: BookingService,
-    private readonly membership: MembershipService,
-    private readonly notifications: NotificationsService,
-  ) {
+  constructor(private readonly maintenance: MaintenanceService) {
     super();
   }
 
@@ -71,19 +60,19 @@ export class MaintenanceProcessor extends WorkerHost {
     let result: Record<string, unknown>;
     switch (job.name) {
       case 'cleanup-holds': {
-        result = { expiredHolds: await this.booking.cleanupExpiredHolds() };
+        result = { expiredHolds: await this.maintenance.cleanupHolds() };
         break;
       }
       case 'expire-pending-appointments': {
-        result = { expiredAppointments: await this.booking.expirePendingAppointments() };
+        result = { expiredAppointments: await this.maintenance.expirePendingAppointments() };
         break;
       }
       case 'expire-loyalty': {
-        result = { ...(await this.membership.expirePoints()) };
+        result = { ...(await this.maintenance.expireLoyalty()) };
         break;
       }
       case 'appointment-reminders': {
-        result = { remindersSent: await this.sendAppointmentReminders() };
+        result = { remindersSent: await this.maintenance.sendAppointmentReminders() };
         break;
       }
       default:
@@ -91,32 +80,5 @@ export class MaintenanceProcessor extends WorkerHost {
     }
     this.logger.log(JSON.stringify({ event: 'job.completed', job: job.name, durationMs: Date.now() - started, ...result }));
     return result;
-  }
-
-  private async sendAppointmentReminders(): Promise<number> {
-    const now = Date.now();
-    const from = new Date(now + 23 * 3_600_000);
-    const to = new Date(now + 25 * 3_600_000);
-    const due = await this.db
-      .select()
-      .from(appointments)
-      .where(and(eq(appointments.status, 'CONFIRMED'), gt(appointments.startAt, from), lt(appointments.startAt, to), isNull(appointments.reminderSentAt)));
-    let sent = 0;
-    for (const appt of due) {
-      const claimed = await this.db
-        .update(appointments)
-        .set({ reminderSentAt: new Date() })
-        .where(and(eq(appointments.id, appt.id), isNull(appointments.reminderSentAt)));
-      if (claimed[0].affectedRows !== 1) continue;
-      await this.notifications.create({
-        userId: appt.customerId,
-        type: 'APPOINTMENT_REMINDER',
-        title: 'Appointment reminder',
-        message: `${appt.serviceName} (${appt.appointmentNumber}) is coming up on ${appt.startAt.toISOString()}.`,
-        link: `/account/appointments/${appt.id}`,
-      });
-      sent += 1;
-    }
-    return sent;
   }
 }

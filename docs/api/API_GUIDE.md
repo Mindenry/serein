@@ -1,8 +1,9 @@
 # API Guide
 
-- **Base URL (direct):** `http://localhost:3001/api/v1`
-- **Base URL (via web app):** `http://localhost:3000/api/v1` (same-origin proxy)
-- **Swagger UI:** `/api/docs` — **OpenAPI JSON:** `/api/docs-json`
+- **Base URL (hosted):** `https://serein-studio.netlify.app/api/v1` (Netlify rewrite to the NestJS function)
+- **Base URL (local, direct):** `http://localhost:3001/api/v1`
+- **Base URL (local, via web app):** `http://localhost:3000/api/v1` (same-origin Nuxt proxy)
+- **Swagger UI:** `/api/docs` — **OpenAPI JSON:** `/api/docs-json` on local/Docker deployments. The hosted Netlify function runs with `API_DOCS=false`, so interactive docs are not served there.
 - **Content type:** JSON, except payment slip submission (`multipart/form-data`) and CSV export (`text/csv`).
 
 ## Authentication and cookies
@@ -41,8 +42,8 @@ Validation failures return `400 VALIDATION_ERROR` with `details[]`. Unknown erro
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/health` | Liveness: status, uptime, timestamp. |
-| GET | `/health/ready` | Readiness: checks MySQL and Redis; 503 with `{status:"not_ready", checks}` if either is down. |
-| GET | `/public/business` | Business/branch contact info, opening hours, payment instructions, shipping settings. Cached 60 s in Redis. |
+| GET | `/health/ready` | Readiness: checks PostgreSQL (`database`) and optional Redis (`redis`: `up`, `down` or `disabled` when `REDIS_URL` is empty); 503 with `{status:"not_ready", checks}` if the database is down or configured Redis is down. |
+| GET | `/public/business` | Business/branch contact info, opening hours, payment instructions, shipping settings. Cached 60 s in Redis when configured; read directly from PostgreSQL otherwise. |
 | GET | `/public/testimonials` | Active featured testimonials ordered by `sort_order`. |
 | GET | `/public/product-categories` | Active categories with active product counts. |
 | GET | `/public/products` | Paginated active products. Query: `page, limit, search, category (slug), sort (featured,newest,price_asc,price_desc,name_asc), featured, minPrice, maxPrice`. |
@@ -52,6 +53,7 @@ Validation failures return `400 VALIDATION_ERROR` with `details[]`. Unknown erro
 | GET | `/public/services/:slug` | Service detail with assigned active, bookable staff. |
 | GET | `/public/promotions` | Active, currently-valid public coupons that have not reached their usage limit. |
 | POST | `/public/contact` | Contact form (throttled 5/min per IP). Body: `name, email, phone?, subject, message` (10–3000 chars). |
+| POST | `/internal/maintenance` | Housekeeping for serverless deployments. Requires header `x-maintenance-secret` matching `MAINTENANCE_SECRET` (401 if missing/wrong or endpoint disabled). Returns `{expiredHolds, expiredAppointments, remindersSent, expiredPoints, durationMs}`. Called by the scheduled Netlify Function every 5 minutes. |
 | GET | `/booking/availability` | Query: `serviceId, date (YYYY-MM-DD), staffId?` → slots with `startAt, endAt, localStart, localEnd, staffId, staffName, staffTitle, staffColor`, plus service duration/buffer/timezone. |
 | POST | `/booking/quote` | Optional auth. Body: `serviceId, couponCode?` → price, discount, total, payable-now, coupon/couponError. |
 | POST | `/checkout/quote` | Optional auth. Body: `items:[{variantId, quantity}], fulfillmentType (DELIVERY|PICKUP), couponCode?` → server-priced lines, subtotal, discount, shipping, total, coupon/couponError. |
@@ -90,8 +92,8 @@ Validation failures return `400 VALIDATION_ERROR` with `details[]`. Unknown erro
 | POST | `/orders/:id/cancel` | Body: `reason?`. Allowed only in `PENDING_PAYMENT`; releases stock reservations and closes unpaid payments. |
 | GET | `/me/payments` | Own payment history. |
 | GET | `/me/payments/:id` | Own payment detail with audit logs, refunds and QR data URL when awaiting payment. |
-| POST | `/me/payments/:id/submit` | `multipart/form-data`: `slip` file (PNG/JPEG/WebP/PDF by magic bytes, ≤ 5 MB; optional only for `SANDBOX_CARD`), `transferReference` (required, unique, ≥ 4 chars for bank/QR), `note?`. Allowed from `PENDING` or `REJECTED`. |
-| GET | `/payments/:id/slip` | Private slip stream: owner or admin/receptionist role. `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`. |
+| POST | `/me/payments/:id/submit` | `multipart/form-data`: `slip` file (PNG/JPEG/WebP/PDF by magic bytes, ≤ 4 MB; optional only for `SANDBOX_CARD`), `transferReference` (required, unique, ≥ 4 chars for bank/QR), `note?`. Allowed from `PENDING` or `REJECTED`. The file is stored in `payments.slip_data` (`bytea`). |
+| GET | `/payments/:id/slip` | Private slip stream from the database: owner or admin/receptionist role. `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`. |
 | GET | `/notifications` | Own notifications with `unreadCount`. Query: `limit`. |
 | POST | `/notifications/:id/read`, `/notifications/read-all` | Mark one / all as read. |
 

@@ -11,16 +11,17 @@ concurrency:
 
 env:
   NODE_ENV: development
-  DATABASE_URL: mysql://serein:serein_dev@127.0.0.1:3306/serein
-  TEST_DATABASE_URL: mysql://serein:serein_dev@127.0.0.1:3306/serein_test
+  DATABASE_URL: postgresql://serein:serein_dev@127.0.0.1:5432/serein
+  TEST_DATABASE_URL: postgresql://serein:serein_dev@127.0.0.1:5432/serein_test
+  DB_POOL_MAX: '10'
   REDIS_URL: redis://127.0.0.1:6379
   JWT_ACCESS_SECRET: ci-only-access-secret-change-me-0123456789abcdef
   JWT_ACCESS_TTL_SECONDS: '900'
   REFRESH_TOKEN_TTL_DAYS: '7'
   COOKIE_SECURE: 'false'
   APP_TIMEZONE: Asia/Bangkok
-  UPLOAD_DIR: uploads
-  MAX_UPLOAD_BYTES: '5242880'
+  MAX_UPLOAD_BYTES: '4194304'
+  MAINTENANCE_SECRET: ci-maintenance-secret
   PAYMENT_PROVIDER: sandbox
   SANDBOX_PROMPTPAY_ID: '0000000000000'
   ALLOW_SEED: 'true'
@@ -35,17 +36,16 @@ jobs:
     timeout-minutes: 30
 
     services:
-      mysql:
-        image: mysql:8.4
+      postgres:
+        image: postgres:18-alpine
         env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: serein
-          MYSQL_USER: serein
-          MYSQL_PASSWORD: serein_dev
+          POSTGRES_USER: serein
+          POSTGRES_PASSWORD: serein_dev
+          POSTGRES_DB: serein
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-cmd="pg_isready -U serein -d serein"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=24
@@ -74,12 +74,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Create test database and grants
+      - name: Create test database
         run: |
-          mysql -h 127.0.0.1 -P 3306 -uroot -proot -e "CREATE DATABASE IF NOT EXISTS serein_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; GRANT ALL PRIVILEGES ON serein_test.* TO 'serein'@'%'; FLUSH PRIVILEGES;"
+          PGPASSWORD=serein_dev psql -h 127.0.0.1 -U serein -d serein -c "CREATE DATABASE serein_test OWNER serein;"
 
       - name: Build packages and applications
         run: pnpm build
+
+      - name: Build Netlify bundle (API function + static SPA)
+        env:
+          NUXT_SPA: 'true'
+        run: pnpm build:netlify
 
       - name: Migrate and seed the development database
         run: |

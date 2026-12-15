@@ -200,4 +200,17 @@ describe('Admin operations, RBAC, settings, reports, CSV export and rate limitin
     expect(blocked.status).toBe(429);
     expect(blocked.body.code).toBe('RATE_LIMITED');
   });
+
+  it('runs maintenance jobs only with the configured secret', async () => {
+    const missing = await request(app.getHttpServer()).post(`${API}/internal/maintenance`);
+    expect(missing.status).toBe(401);
+    const wrong = await request(app.getHttpServer()).post(`${API}/internal/maintenance`).set('x-maintenance-secret', 'wrong-secret');
+    expect(wrong.status).toBe(401);
+    const ok = await request(app.getHttpServer()).post(`${API}/internal/maintenance`).set('x-maintenance-secret', 'test-maintenance-secret');
+    expect(ok.status).toBe(200);
+    expect(ok.body).toHaveProperty('expiredHolds');
+    expect(ok.body).toHaveProperty('expiredAppointments');
+    expect(ok.body).toHaveProperty('remindersSent');
+    expect(ok.body).toHaveProperty('expiredPoints');
+  });
 });

@@ -10,7 +10,7 @@ SEREIN is a single-studio beauty and wellness business platform. One deployable 
 - **Front-desk and management staff** run the studio day to day: calendar, appointments, payments and slip review, orders, inventory, catalogue, staff rota, promotions, membership, customers, content, settings and reports.
 - **Practitioners** use a dedicated staff portal for their own appointments and rota.
 
-The first release targets one branch with a schema prepared for more. It runs as a pnpm + Turborepo monorepo: Nuxt 3 storefront and back-office, NestJS API, MySQL 8.4 with Drizzle migrations, and Redis with BullMQ jobs.
+The first release targets one branch with a schema prepared for more. It runs as a pnpm + Turborepo monorepo: Nuxt 3 storefront and back-office, NestJS API, PostgreSQL 18 (Neon in the hosted deployment) with Drizzle migrations, and optional Redis with BullMQ jobs. It is live at <https://serein-studio.netlify.app> as a static SPA plus Netlify Functions; the original MySQL 8.4 requirement was changed to PostgreSQL 18 during the Netlify deployment because Netlify could not host MySQL (recorded in ADR-015).
 
 The visual direction is quiet luxury and modern editorial: warm paper surfaces, forest green, sage and bronze accents, Instrument Serif headlines with IBM Plex Sans and IBM Plex Sans Thai. Public pages and admin screens share tokens but use different layouts. The accessibility target is WCAG 2.2 AA.
 
@@ -65,9 +65,9 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | FR-10 | Treatment → practitioner (or any available) → date and time → review → confirm | Done | Five-step wizard; availability computed server-side. |
 | FR-11 | Availability derives from weekly rota, breaks, approved leave, existing appointments, service buffer, active holds and duration | Done | Buffer is set per service (10 to 30 minutes in the seed). |
 | FR-12 | A slot cannot be double-booked or double-held under concurrent requests | Done | Staff row `FOR UPDATE` plus `READ COMMITTED` revalidation inside the transaction; automated test asserts `[201, 409]`. |
-| FR-13 | 10-minute hold, consumed on appointment creation, expired unconsumed | Done | Cleanup job runs when Redis and `ENABLE_JOBS=true`. Hold duration is capped at 10 minutes. |
+| FR-13 | 10-minute hold, consumed on appointment creation, expired unconsumed | Done | Cleanup runs through BullMQ when Redis and `ENABLE_JOBS=true`, or through the scheduled Netlify maintenance function calling `POST /api/v1/internal/maintenance` every 5 minutes. Availability already ignores expired holds immediately. Hold duration is capped at 10 minutes. |
 | FR-14 | Idempotency for hold creation and checkout submission | Done | Client sends an idempotency key; repeated submissions return the original result. |
-| FR-15 | Pending-payment appointment expires after a configurable window unless a slip is awaiting review | Done | Default window 30 minutes; a `SUBMITTED` slip blocks expiry; rejection extends the window. |
+| FR-15 | Pending-payment appointment expires after a configurable window unless a slip is awaiting review | Done | Default window 30 minutes; a `SUBMITTED` slip blocks expiry; rejection extends the window. Expiry runs every minute via BullMQ locally or within 5 minutes via the scheduled Netlify function. |
 | FR-16 | Customer reschedule and cancel with server revalidation | Done | Upcoming appointments only; reschedule rechecks availability under the same locking discipline. |
 | FR-17 | Admin roles can reschedule or cancel appointments; staff and receptionists can check in, start, complete or mark no-show | Done | Status transitions are validated in the service. Staff self-service check-in/start/complete is on `/staff`; there is no admin-side create-booking form. |
 | FR-18 | Deposit and remaining balance shown on booking; remaining balance collected at the studio | Done | Balance is marked settled offline on completion; no online balance payment flow. |
@@ -78,7 +78,7 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | --- | --- | --- | --- |
 | FR-20 | Payment provider abstraction with a clearly labelled sandbox implementation | Done | `PaymentProvider` interface; only `SandboxPaymentProvider` exists. `DEMO / SANDBOX` appears in API, UI, QR payload and audit records. |
 | FR-21 | PromptPay QR, bank transfer and card methods for demo purposes | Done | PromptPay payload is a demo string, not an EMVCo payload. |
-| FR-22 | Slip upload for bank transfer and PromptPay, private to the customer and authorised staff | Done | PNG/JPEG/WebP/PDF checked by magic bytes, max 5 MB, random stored filename, streamed through an authorised endpoint. |
+| FR-22 | Slip upload for bank transfer and PromptPay, private to the customer and authorised staff | Done | PNG/JPEG/WebP/PDF checked by magic bytes, max 4 MB, stored in PostgreSQL `payments.slip_data` (`bytea`) with a random logical name, streamed through an authorised endpoint. Works on stateless Netlify Functions. |
 | FR-23 | Staff approve or reject submitted slips; rejection allows resubmission | Done | Approval allowed only from `SUBMITTED`; every transition written to `payment_audit_logs`. |
 | FR-24 | Payment references are unique; duplicate transfer references are rejected | Done | Unique index on transfer reference plus service check. |
 | FR-25 | Payment approval is the only path that confirms a deposit appointment or marks an order paid | Done | Creating an appointment from a hold leaves it pending payment until approval. |
@@ -102,7 +102,7 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 
 | ID | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| FR-40 | Register, sign in, sign out, sign out everywhere, change password | Done | Argon2id; access JWT in httpOnly cookie; rotating hashed refresh token with reuse detection. |
+| FR-40 | Register, sign in, sign out, sign out everywhere, change password | Done | Argon2id via `hash-wasm` (WebAssembly, standard PHC hashes); access JWT in httpOnly cookie; rotating hashed refresh token with reuse detection. Existing node-argon2 seed hashes verify unchanged. |
 | FR-41 | Profile, addresses, notifications and activity history | Done | In-app notifications only. |
 | FR-42 | Points earned on completed orders and services; tier by lifetime points | Done | Member, Silver at 500 and Gold at 1500 lifetime points (fixed thresholds in shared constants); earn rate is configurable (default 1 point per THB 100). |
 | FR-43 | Points ledger with expiry job and duplicate-earn protection | Done | Unique `(order_id, type)` index; expiry job runs through BullMQ. |
@@ -118,7 +118,7 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | FR-51 | Separate admin layout and staff portal | Done | `STAFF` has no admin dashboard permission and lands on `/staff`. |
 | FR-52 | Weekly calendar, appointment list and order list with status filters and drawers | Done | Calendar is week view in business timezone. |
 | FR-53 | Staff profiles, assigned services, bookable flag, weekly rota, breaks, leave and blocked time | Done | Staff can submit leave requests; managers approve. |
-| FR-54 | Settings for business info, booking rules, membership earn rules, payment window and testimonials | Done | Public business info cached in Redis and invalidated on update. |
+| FR-54 | Settings for business info, booking rules, membership earn rules, payment window and testimonials | Done | Public business info cached in Redis when configured and invalidated on update; in the hosted deployment without Redis it is read from PostgreSQL. |
 | FR-55 | Reports by date range: revenue, product sales, service sales, staff performance, appointments, customers, inventory, each exportable as CSV | Done | Net revenue is captured payments approved in range minus completed refunds processed in range. Completed service value is reported separately. Definitions appear on screen and in the API response. |
 | FR-56 | Dashboard metrics from the database with empty states | Done | No hard-coded numbers. |
 | FR-57 | Audit log for sensitive actions | Done | Sign-in events, admin changes, payment transitions, refunds and settings updates. |
@@ -129,13 +129,14 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | ID | Requirement | Status | Notes |
 | --- | --- | --- | --- |
 | FR-60 | TypeScript monorepo with shared schemas and types | Done | `@serein/shared`, `@serein/types`, `@serein/config`. |
-| FR-61 | MySQL schema with migrations, decimal money, UTC timestamps and business timezone | Done | 39 tables, two SQL migrations, `decimal(12,2)` money, `datetime(3)` UTC, `Asia/Bangkok` for display and scheduling. |
-| FR-62 | Redis cache and BullMQ maintenance jobs | Done | Public info cache, hold cleanup, appointment expiry, reminders, loyalty expiry. |
-| FR-63 | Deterministic seed and guarded destructive reset | Done | Fixed IDs and relative dates; reset requires `--yes` and refuses production. |
-| FR-64 | Structured logging, validation, rate limiting, Helmet, CORS allow-list, consistent error envelope | Done | See `docs/security/SECURITY_CHECKLIST.md`. |
-| FR-65 | Dockerfiles, Compose and GitHub Actions workflow | Partial | Files provided and Compose config validates; images were not built or run on the build host and CI has not run on GitHub. |
-| FR-66 | Swagger/OpenAPI documentation | Done | `/api/docs`. |
-| FR-67 | Required documentation set and screenshots | Done | README plus docs for architecture, decisions, database, ERD, API, testing, security, operations and product. |
+| FR-61 | Relational schema with migrations, decimal money, UTC timestamps and business timezone | Done | PostgreSQL 18 (originally MySQL 8.4; ported for Netlify hosting), 39 tables, migration `0000_true_nightmare.sql`, `decimal(12,2)` money, `timestamptz(3)`, `jsonb`, `bytea`, `Asia/Bangkok` for display and scheduling. |
+| FR-62 | Optional Redis cache and BullMQ maintenance jobs, with serverless fallback | Done | Public info cache and four repeatable jobs when Redis is configured; `ENABLE_JOBS=false` skips BullMQ and the secret-protected `POST /api/v1/internal/maintenance` endpoint plus a scheduled Netlify Function cover hold cleanup, appointment expiry, reminders and loyalty expiry. |
+| FR-63 | Deterministic seed and guarded destructive reset | Done | Fixed IDs and relative dates; reset requires `--yes` and refuses production. On Neon the seed was restored from a local dump. |
+| FR-64 | Structured logging, validation, rate limiting, Helmet, CORS allow-list, consistent error envelope | Done | See `docs/security/SECURITY_CHECKLIST.md`. Rate limits are in-memory per process/function instance. |
+| FR-65 | Netlify deployment | Done | Live at <https://serein-studio.netlify.app>: static SPA, single API function on `/api/*`, scheduled maintenance function, Neon PostgreSQL via Vercel Marketplace; full E2E passed against the deployment. |
+| FR-66 | Dockerfiles, Compose and GitHub Actions workflow | Partial | Postgres-based Dockerfiles, Compose (`config` valid) and updated CI workflow provided; images were not built or run on the build host and CI has not run on GitHub. |
+| FR-67 | OpenAPI documentation | Partial | Swagger UI/JSON at `/api/docs` locally and in Docker; disabled in the serverless bundle (`API_DOCS=false`). |
+| FR-68 | Required documentation set and screenshots | Done | README plus docs for architecture, decisions, database, ERD, API, testing, security, operations and product. |
 
 ## Non-functional requirements
 
@@ -143,14 +144,14 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | --- | --- | --- | --- |
 | NFR-01 | Booking and payment integrity under concurrency | Done | Staff and coupon row locks, `READ COMMITTED` revalidation; concurrency tests in `apps/api/test/booking.spec.ts`. |
 | NFR-02 | Server is the source of truth for prices, discounts, stock and permissions | Done | Quote and checkout recompute lines; permission guards on every protected route. |
-| NFR-03 | Security baseline for a customer-facing app | Partial | Argon2id, short access tokens, refresh rotation with reuse detection, CSRF double submit, httpOnly cookies, Helmet, validation, rate limits, private slips, audit log. Missing: MFA, shared rate-limit store, security headers tuned for a production domain, independent penetration test. |
+| NFR-03 | Security baseline for a customer-facing app | Partial | Argon2id (WASM), short access tokens, refresh rotation with reuse detection, CSRF double submit, httpOnly Secure cookies on Netlify, Helmet, validation, rate limits, private slips in PostgreSQL, TLS-verified Neon connection, secret-protected maintenance endpoint, audit log. Missing: MFA, shared rate-limit store, CSP on the web app, malware scanning, independent penetration test. |
 | NFR-04 | WCAG 2.2 AA accessibility target | Partial | Semantic landmarks, skip link, visible focus, labelled forms, keyboard-operable dialogs and wizard, contrast-checked palette. Not verified with assistive technology or an automated axe pass in CI. |
 | NFR-05 | Responsive layout from small phone to desktop | Done | Screenshots include a 390 px home view; public, account, admin and staff views adapt. |
-| NFR-06 | Performance suitable for a single studio | Partial | Public info cached in Redis, indexed queries, Nuxt SSR. No load test or formal performance budget has been run. |
-| NFR-07 | Observability | Partial | Structured JSON request logs and health/readiness endpoints. No metrics, tracing or alerting. |
-| NFR-08 | Single API instance operation | Partial | In-memory rate limiting, local slip disk and in-process BullMQ workers assume one API instance. Horizontal scaling needs shared stores and worker separation. |
-| NFR-09 | Reproducible local development | Done | pnpm scripts, `.env.example`, migrations, deterministic seed, Compose file and documented commands. |
-| NFR-10 | Test coverage of critical flows | Done | 46 passing tests: 7 shared unit, 5 web unit, 32 API integration, 2 Playwright journeys. No coverage threshold is enforced. |
+| NFR-06 | Performance suitable for a single studio | Partial | Indexed queries, Redis caching when configured, Nuxt SSR locally and a CDN-hosted SPA on Netlify. Serverless cold starts of roughly 1–3 seconds were observed; no load test or formal performance budget has been run. |
+| NFR-07 | Observability | Partial | Structured JSON request logs (Netlify function logs in production) and health/readiness endpoints. No metrics, tracing or alerting. |
+| NFR-08 | Scaling and hosting limits | Partial | In-memory rate limits and per-instance DB pool (`DB_POOL_MAX=3`) on Netlify Functions; slips are shared in PostgreSQL; Netlify's 6 MB function payload caps slip uploads at 4 MB; Neon free plan. Horizontal scaling needs shared rate limits and a paid database plan. |
+| NFR-09 | Reproducible local development | Done | pnpm scripts, `.env.example`, PostgreSQL migrations, deterministic seed, Compose file, deploy script and documented commands. |
+| NFR-10 | Test coverage of critical flows | Done | 47 passing tests locally (7 shared, 5 web, 33 API, 2 Playwright) plus 2/2 Playwright journeys and a 12/12 smoke against the deployed Netlify site. No coverage threshold is enforced. |
 
 ## Key product decisions
 
@@ -173,21 +174,21 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 Ordered by launch risk. Each item is outside the delivered sandbox build.
 
 1. **Real payment provider.** Implement a second `PaymentProvider` with a live gateway or bank verification service, webhooks with signature checks and replay protection, settlement reconciliation, provider refunds and secrets management. Remove or disable sandbox routes in production.
-2. **Production infrastructure.** Build and run the Docker images, run migrations as a release step, move slips to private object storage with encryption and retention rules, move rate limiting to Redis, run BullMQ workers separately, and enable TLS with `COOKIE_SECURE=true` and a strong `JWT_ACCESS_SECRET`.
+2. **Production infrastructure and database plan.** The Netlify deployment currently uses a Neon free-plan database and Netlify's free tier. Move `DATABASE_URL` to a paid PostgreSQL plan with guaranteed backups/PITR and higher connection limits, review Netlify function quotas, build and run the Docker images as an alternative host, serve the web app from a custom domain, use shared/Redis-backed rate limiting and a separate worker if BullMQ is needed, and rotate the production JWT, maintenance and database secrets before real use.
 3. **Transactional notifications.** Integrate an email and optionally SMS provider for booking confirmation, payment approval or rejection, appointment reminders, refunds and password reset. Add email verification and self-service password reset.
 4. **Accessibility and browser verification.** Run an axe-based audit and a screen-reader pass on the booking wizard, payment review drawer, calendar and checkout; fix findings and add the check to CI.
 5. **Security review.** Independent penetration test, dependency scanning in CI, secret scanning, CSRF and cookie review against the chosen production domain, and an incident runbook.
-6. **Backup and restore rehearsal.** Run a real restore from the chosen backup mechanism and record recovery time. The current procedure is documented but was not rehearsed against a hosted database.
+6. **Backup and restore rehearsal.** A dump was restored into Neon during this delivery and the hosted data was reset from it, but no automated backup job, scheduled drill or measured RTO/RPO exists yet. Set up scheduled `pg_dump` or Neon backups and record a restore drill.
 7. **Observability and load.** Error tracking, request metrics, alerting for failed jobs and payment mismatch, and a load test on availability and checkout endpoints.
 8. **Business content and legal pages.** Replace synthetic testimonials, policies, contact details and staff profiles. Confirm consumer-law requirements for deposits, cancellations and refunds.
 9. **Tax and accounting.** Decide VAT handling, receipts and invoice numbering, and how offline balances are recorded if revenue reporting must reconcile with accounting.
 10. **Localization.** Thai interface strings for customers and staff if the studio serves Thai-speaking clients. The font stack already supports Thai.
 11. **Multi-branch operations.** Add branch selection, staff and inventory scoping per branch and consolidated reporting once a second location exists.
-12. **CI on a real runner.** Push the repository to GitHub, run the provided workflow and make lint, typecheck, tests and build required checks.
+12. **CI on a real runner.** Push the repository to GitHub, run the provided workflow (updated for PostgreSQL 18 and the Netlify bundle) and make lint, typecheck, tests and build required checks. A Netlify Git integration or deploy hook could replace the local `pnpm deploy:netlify` script for ongoing releases.
 
 ## Confidence and open questions
 
-Confidence that the listed functional requirements behave as described is high: each Done item is backed by the automated suite, a verified manual pass, or both, with evidence in [TEST_RESULTS.md](../testing/TEST_RESULTS.md). Confidence about commercial readiness is moderate to low until items 1 to 4 above are complete.
+Confidence that the listed functional requirements behave as described is high: each Done item is backed by the automated suite, a verified manual pass, the deployed-site E2E run, or a combination, with evidence in [TEST_RESULTS.md](../testing/TEST_RESULTS.md). Confidence about commercial readiness is moderate to low until items 1 to 4 above are complete.
 
 Open questions for the product owner:
 

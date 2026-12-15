@@ -131,7 +131,10 @@ export class SettingsService {
         await tx
           .insert(businessSettings)
           .values({ id: randomUUID(), businessId: actor.businessId, key, value, updatedBy: actor.id })
-          .onDuplicateKeyUpdate({ set: { value, updatedBy: actor.id, updatedAt: new Date() } });
+          .onConflictDoUpdate({
+            target: [businessSettings.businessId, businessSettings.key],
+            set: { value, updatedBy: actor.id, updatedAt: new Date() },
+          });
       }
       await this.audit.log(
         {
@@ -282,11 +285,11 @@ export class SettingsService {
     if (query.status) conditions.push(eq(contactMessages.status, query.status as 'NEW' | 'READ' | 'ARCHIVED'));
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(sql`(${contactMessages.name} LIKE ${term} OR ${contactMessages.email} LIKE ${term} OR ${contactMessages.subject} LIKE ${term})`);
+      conditions.push(sql`(${contactMessages.name} ILIKE ${term} OR ${contactMessages.email} ILIKE ${term} OR ${contactMessages.subject} ILIKE ${term})`);
     }
     const where = conditions.length ? sql.join(conditions, sql` AND `) : undefined;
     const base = this.db.select().from(contactMessages);
-    const countBase = this.db.select({ count: sql<number>`count(*)` }).from(contactMessages);
+    const countBase = this.db.select({ count: sql<number>`count(*)::int` }).from(contactMessages);
     const [rows, countRows] = await Promise.all([
       (where ? base.where(where) : base).orderBy(desc(contactMessages.createdAt)).limit(query.limit).offset((query.page - 1) * query.limit),
       where ? countBase.where(where) : countBase,

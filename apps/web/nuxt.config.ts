@@ -1,7 +1,9 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
-  ssr: true,
+  // Netlify deploys the SPA shell as static files and routes /api/* to the API function.
+  // Set NUXT_SPA=true for that build; local development keeps SSR on.
+  ssr: process.env.NUXT_SPA !== 'true',
   telemetry: false,
   css: [
     '@fontsource/instrument-serif/400.css',

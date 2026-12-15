@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, desc, eq, like, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { fromMinor, toMinor } from '@serein/shared';
 import { DB } from '../../db/client';
@@ -29,7 +29,7 @@ export class InventoryService {
     const conditions = [eq(products.businessId, actor.businessId)];
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(products.name, term), like(productVariants.name, term), like(productVariants.sku, term), like(productVariants.barcode, term))!);
+      conditions.push(or(ilike(products.name, term), ilike(productVariants.name, term), ilike(productVariants.sku, term), ilike(productVariants.barcode, term))!);
     }
     if (query.categoryId) conditions.push(eq(products.categoryId, query.categoryId));
     if (query.lowStock === 'true') {
@@ -48,7 +48,7 @@ export class InventoryService {
       .innerJoin(products, eq(products.id, productVariants.productId))
       .innerJoin(productCategories, eq(productCategories.id, products.categoryId));
     const countBase = this.db
-      .select({ total: sql<number>`count(*)` })
+      .select({ total: sql<number>`count(*)::int` })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId));
     const [rows, countRows] = await Promise.all([
@@ -76,7 +76,7 @@ export class InventoryService {
     if (query.type) conditions.push(sql`${inventoryMovements.type} = ${query.type}`);
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(products.name, term), like(productVariants.name, term), like(productVariants.sku, term), like(inventoryMovements.note, term))!);
+      conditions.push(or(ilike(products.name, term), ilike(productVariants.name, term), ilike(productVariants.sku, term), ilike(inventoryMovements.note, term))!);
     }
     const where = and(...conditions);
     const base = this.db
@@ -92,7 +92,7 @@ export class InventoryService {
       .innerJoin(products, eq(products.id, productVariants.productId))
       .leftJoin(users, eq(users.id, inventoryMovements.createdBy));
     const countBase = this.db
-      .select({ total: sql<number>`count(*)` })
+      .select({ total: sql<number>`count(*)::int` })
       .from(inventoryMovements)
       .innerJoin(productVariants, eq(productVariants.id, inventoryMovements.variantId))
       .innerJoin(products, eq(products.id, productVariants.productId));

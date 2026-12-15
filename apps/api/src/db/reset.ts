@@ -1,10 +1,10 @@
-import { createPool } from 'mysql2/promise';
+import { Client } from 'pg';
 import { loadEnv } from './load-env';
 
 /**
  * Destructive reset. Requires explicit confirmation:
  *   pnpm db:reset -- --yes
- * Drops and recreates the database named in DATABASE_URL.
+ * Drops and recreates the PostgreSQL database named in DATABASE_URL.
  */
 async function main(): Promise<void> {
   loadEnv();
@@ -15,24 +15,23 @@ async function main(): Promise<void> {
     console.error('Refusing to reset without confirmation. Re-run with: pnpm db:reset -- --yes');
     process.exit(2);
   }
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is required.');
-  const parsed = new URL(url);
-  const database = parsed.pathname.replace(/^\//, '');
+  const raw = process.env.DATABASE_URL;
+  if (!raw) throw new Error('DATABASE_URL is required.');
+  const parsed = new URL(raw);
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
   if (!/^[A-Za-z0-9_]+$/.test(database)) throw new Error('DATABASE_URL must contain a simple database name.');
-  const pool = createPool({
-    host: parsed.hostname,
-    port: Number(parsed.port || 3306),
-    user: decodeURIComponent(parsed.username),
-    password: decodeURIComponent(parsed.password),
-    timezone: 'Z',
-  });
+  if (database === 'postgres') throw new Error('Refusing to reset the default postgres maintenance database.');
+  const ssl = /sslmode=require|neon\.tech/i.test(raw) ? { rejectUnauthorized: true } : undefined;
+  parsed.pathname = '/postgres';
+  const client = new Client({ connectionString: parsed.toString(), ssl });
   try {
-    await pool.query(`DROP DATABASE IF EXISTS \`${database}\``);
-    await pool.query(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
+    await client.connect();
+    await client.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()', [database]);
+    await client.query(`DROP DATABASE IF EXISTS "${database}"`);
+    await client.query(`CREATE DATABASE "${database}"`);
     console.log(`Database ${database} was dropped and recreated. Run db:migrate and db:seed next.`);
   } finally {
-    await pool.end();
+    await client.end();
   }
 }
 

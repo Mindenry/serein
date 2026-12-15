@@ -129,7 +129,7 @@ export class ReportsService {
         .select({
           method: payments.method,
           status: payments.status,
-          count: sql<number>`count(*)`,
+          count: sql<number>`count(*)::int`,
           amount: sql<string>`coalesce(sum(${payments.amount}), 0)`,
         })
         .from(payments)
@@ -571,9 +571,9 @@ export class ReportsService {
     const movementRows = await this.db
       .select({
         type: inventoryMovements.type,
-        quantity: sql<number>`coalesce(sum(${inventoryMovements.quantity}), 0)`,
-        reservedDelta: sql<number>`coalesce(sum(${inventoryMovements.reservedDelta}), 0)`,
-        count: sql<number>`count(*)`,
+        quantity: sql<number>`coalesce(sum(${inventoryMovements.quantity}), 0)::int`,
+        reservedDelta: sql<number>`coalesce(sum(${inventoryMovements.reservedDelta}), 0)::int`,
+        count: sql<number>`count(*)::int`,
       })
       .from(inventoryMovements)
       .innerJoin(productVariants, eq(productVariants.id, inventoryMovements.variantId))

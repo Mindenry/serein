@@ -36,7 +36,7 @@ export class NotificationsService {
       .orderBy(desc(notifications.createdAt))
       .limit(Math.min(limit, 100));
     const unread = await this.db
-      .select({ count: sql<number>`count(*)` })
+      .select({ count: sql<number>`count(*)::int` })
       .from(notifications)
       .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
     return {
@@ -50,7 +50,7 @@ export class NotificationsService {
       .update(notifications)
       .set({ isRead: true })
       .where(and(eq(notifications.id, id), eq(notifications.userId, userId)));
-    if (result[0].affectedRows === 0) {
+    if ((result.rowCount ?? 0) === 0) {
       throw new NotFoundException({ code: 'NOTIFICATION_NOT_FOUND', message: 'Notification not found.' });
     }
     return { ok: true };

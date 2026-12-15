@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, like, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
   calculateCouponDiscountMinor,
@@ -75,14 +75,14 @@ export class PromotionsService {
       return { ok: false, code: 'COUPON_LOGIN_REQUIRED', error: 'Sign in to use this coupon.' };
     }
     if (coupon.usageLimit !== null) {
-      const [usage] = await client.select({ count: sql<number>`count(*)` }).from(couponRedemptions).where(eq(couponRedemptions.couponId, coupon.id));
+      const [usage] = await client.select({ count: sql<number>`count(*)::int` }).from(couponRedemptions).where(eq(couponRedemptions.couponId, coupon.id));
       if (Number(usage?.count ?? 0) >= coupon.usageLimit) {
         return { ok: false, code: 'COUPON_EXHAUSTED', error: 'This coupon has reached its usage limit.' };
       }
     }
     if (coupon.perCustomerLimit !== null && input.customerId) {
       const [usage] = await client
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(couponRedemptions)
         .where(and(eq(couponRedemptions.couponId, coupon.id), eq(couponRedemptions.customerId, input.customerId)));
       if (Number(usage?.count ?? 0) >= coupon.perCustomerLimit) {
@@ -115,7 +115,7 @@ export class PromotionsService {
     const conditions = [eq(coupons.businessId, actor.businessId)];
     if (query.search) {
       const term = `%${query.search}%`;
-      conditions.push(or(like(coupons.code, term), like(coupons.name, term))!);
+      conditions.push(or(ilike(coupons.code, term), ilike(coupons.name, term))!);
     }
     if (query.status === 'active') {
       const now = new Date();
@@ -124,7 +124,7 @@ export class PromotionsService {
     } else if (query.status === 'inactive') conditions.push(eq(coupons.isActive, false));
     else if (query.status === 'expired') conditions.push(sql`${coupons.endsAt} < ${new Date()}`);
     const where = and(...conditions);
-    const refundedSql = sql<number>`(select count(*) from ${couponRedemptions} where ${couponRedemptions.couponId} = ${coupons.id})`;
+    const refundedSql = sql<number>`(select count(*)::int from ${couponRedemptions} where ${couponRedemptions.couponId} = ${coupons.id})`;
     const [rows, countRows] = await Promise.all([
       this.db
         .select({ coupon: coupons, redeemedCount: refundedSql })
@@ -133,7 +133,7 @@ export class PromotionsService {
         .orderBy(desc(coupons.createdAt))
         .limit(query.limit)
         .offset((query.page - 1) * query.limit),
-      this.db.select({ total: sql<number>`count(*)` }).from(coupons).where(where),
+      this.db.select({ total: sql<number>`count(*)::int` }).from(coupons).where(where),
     ]);
     const total = Number(countRows[0]?.total ?? 0);
     const now = new Date();
@@ -191,7 +191,7 @@ export class PromotionsService {
       const endsAt = input.endsAt ? new Date(input.endsAt) : existing.endsAt;
       if (endsAt <= startsAt) throw new BadRequestException({ code: 'INVALID_COUPON_DATES', message: 'End date must be after the start date.' });
       if (input.usageLimit !== undefined && input.usageLimit !== null) {
-        const [usage] = await tx.select({ count: sql<number>`count(*)` }).from(couponRedemptions).where(eq(couponRedemptions.couponId, id));
+        const [usage] = await tx.select({ count: sql<number>`count(*)::int` }).from(couponRedemptions).where(eq(couponRedemptions.couponId, id));
         if (input.usageLimit < Number(usage?.count ?? 0)) {
           throw new BadRequestException({ code: 'USAGE_LIMIT_TOO_LOW', message: `Usage limit cannot be lower than the ${Number(usage?.count ?? 0)} existing redemptions.` });
         }

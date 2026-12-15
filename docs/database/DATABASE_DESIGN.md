@@ -1,21 +1,23 @@
 # Database Design
 
-- **Engine:** MySQL 8.4 (InnoDB, `utf8mb4`, `utf8mb4_0900_ai_ci`)
-- **Schema source:** `apps/api/src/db/schema.ts`
+- **Engine:** PostgreSQL 18 (local 18.6; Neon PostgreSQL 18.7 in the hosted Netlify deployment), UTF-8 encoding
+- **Schema source:** `apps/api/src/db/schema.ts` (`drizzle-orm/pg-core`)
 - **Migrations:** `apps/api/drizzle/`
-  - `0000_wet_unicorn.sql` — initial schema (39 tables)
-  - `0001_dark_paper_doll.sql` — adds `users.session_invalid_before` for immediate access-token revocation
-- **Migration runner:** `pnpm db:migrate` (`drizzle-orm/mysql2/migrator`); production never uses schema push/sync.
+  - `0000_true_nightmare.sql` — complete baseline schema (39 tables, indexes, foreign keys) generated after the move from MySQL 8.4 to PostgreSQL. It includes `users.session_invalid_before` and `payments.slip_data` (`bytea`).
+- **Migration runner:** `pnpm db:migrate` (`drizzle-orm/node-postgres/migrator`); the API never uses schema push/sync.
+- **Platform note:** the first build used MySQL 8.4 (`mysql2`). Netlify's plan could not host MySQL, so the data layer was ported to PostgreSQL 18 (Neon on Netlify). Column semantics are preserved; see `docs/architecture/DECISION_RECORDS.md` ADR-015.
 
 ## Conventions
 
 | Concern | Convention |
 | --- | --- |
-| Primary keys | `char(36)` UUID strings generated in the application. Non-sequential and safe to expose. |
-| Money | `decimal(12,2)`; returned as strings by mysql2; converted to integer satang for arithmetic. Never `float`/`double`. |
+| Primary keys | `varchar(36)` UUID strings generated in the application. Non-sequential and safe to expose. |
+| Money | `decimal(12,2)` (`numeric`); returned as strings by `pg`; converted to integer satang for arithmetic. Never `float`/`double`. |
 | Percentages | `decimal(12,2)` (e.g. `10.00` = 10%), converted to basis points before multiplying. |
-| Timestamps | `datetime(3)` stored in UTC; mysql2 pool configured with `timezone: 'Z'`. Defaults `CURRENT_TIMESTAMP(3)`. Business dates are derived in `Asia/Bangkok`. |
-| Statuses | MySQL `ENUM` columns matching the TypeScript unions in `@serein/shared`; transition rules live in shared maps and services. |
+| Timestamps | `timestamp(3) with time zone` (`timestamptz`), stored and compared as UTC instants. Defaults `CURRENT_TIMESTAMP(3)`. Business dates are derived in `Asia/Bangkok`. |
+| Statuses | `text` columns with TypeScript enum constraints (`text('status', { enum: [...] })`) matching the unions in `@serein/shared`; transition rules live in shared maps and services. |
+| JSON | `jsonb` (`specialties`, `shipping_address`, audit/payment metadata, settings values). |
+| Binary | `bytea` for uploaded payment slips (`payments.slip_data`). |
 | Soft delete | Not used for transactional records. `is_active` flags exist on branches, users, categories, products, variants, staff, services, coupons, rewards, testimonials and suppliers. |
 | IDs in URLs | Public IDs are UUIDs validated with `ParseUUIDPipe`. |
 | Multi-branch | `business_id` on all business tables; `branch_id` on branches, users, staff, orders, appointments, holds and payments. |
@@ -32,7 +34,7 @@
 | `refresh_tokens` | Hashed refresh sessions. Unique `token_hash`; `family_id` index; `replaced_by_token_id`; `expires_at`; `revoked_at`; request `ip`/`user_agent`. |
 | `customer_profiles` | 1:1 with customer users: date of birth, marketing opt-in, notes. Unique `user_id`. |
 | `customer_addresses` | Saved delivery addresses; index on `customer_id`. |
-| `staff_profiles` | 1:1 with staff users. `display_name`, `title`, `bio`, `specialties` JSON, `color`, `is_bookable`, `is_active`. Unique `user_id`; index on `branch_id`. |
+| `staff_profiles` | 1:1 with staff users. `display_name`, `title`, `bio`, `specialties` `jsonb` (default `[]`), `color`, `is_bookable`, `is_active`. Unique `user_id`; index on `branch_id`. |
 | `staff_services` | Composite primary key `(staff_id, service_id)`. |
 | `staff_schedules` | Weekly recurring windows `(day_of_week 0=Sun…6=Sat, start_time, end_time, is_active)`; index `(staff_id, day_of_week)`. |
 | `staff_breaks` | Unpaid breaks per weekday; index `(staff_id, day_of_week)`. |
@@ -73,7 +75,7 @@
 
 | Table | Purpose and notable columns / constraints |
 | --- | --- |
-| `payments` | Unique `payment_number`, unique `reference`, unique nullable `transfer_reference`; business/branch; customer; nullable `order_id` and `appointment_id`; `purpose` (ORDER/DEPOSIT/BALANCE); `method` (PROMPTPAY_QR/BANK_TRANSFER/SANDBOX_CARD); `provider` (`sandbox`); `status` enum (PENDING/SUBMITTED/APPROVED/REJECTED/REFUNDED/PARTIALLY_REFUNDED); `amount`; `qr_payload`; private slip metadata (`slip_file`, `slip_mime`, `slip_original_name`); `submitted_at`, `reviewed_by/at`, `rejection_reason`, `paid_at`. Indexes on order, appointment, status, paid_at. |
+| `payments` | Unique `payment_number`, unique `reference`, unique nullable `transfer_reference`; business/branch; customer; nullable `order_id` and `appointment_id`; `purpose` (ORDER/DEPOSIT/BALANCE); `method` (PROMPTPAY_QR/BANK_TRANSFER/SANDBOX_CARD); `provider` (`sandbox`); `status` (PENDING/SUBMITTED/APPROVED/REJECTED/REFUNDED/PARTIALLY_REFUNDED); `amount`; `qr_payload`; private slip metadata (`slip_file` logical name, `slip_mime`, `slip_original_name`) and slip bytes (`slip_data bytea`); `submitted_at`, `reviewed_by/at`, `rejection_reason`, `paid_at`. Indexes on order, appointment, status, paid_at. |
 | `payment_audit_logs` | Append-only transition log: payment, action, from/to status, actor, JSON metadata, timestamp. |
 | `refunds` | Payment FK, order/appointment, amount, reason, status (COMPLETED/REJECTED), requester, processor, created/processed times. |
 | `audit_logs` | Business-wide sensitive operation log: actor, action, entity type/id, summary, JSON before/after, IP, user agent, timestamp. Indexes on created_at and entity. |
@@ -95,7 +97,7 @@
 
 - **Uniqueness that protects invariants:** `users.email`, `product_variants.sku`, `orders.(customer_id, idempotency_key)`, `appointments.(customer_id, idempotency_key)`, `payments.reference`, `payments.transfer_reference`, `loyalty_transactions.(order_id, type)`, `loyalty_transactions.(appointment_id, type)`, `coupons.code`, `branches.(business_id, code)`, category/product/service slugs per business.
 - **Query paths:** staff calendar range `(staff_id, start_at, end_at)`, orders by customer/date and status, payments by order/appointment/status/paid_at, audit logs by created_at and entity, loyalty by customer/date and expiry.
-- **Foreign keys:** almost every relation is enforced by InnoDB FKs. Cascades are limited to child records that cannot exist alone (`refresh_tokens` on user delete, `customer_profiles`/`customer_addresses` on user delete, `staff_*` children on staff delete, `order_items`/`order_status_history` on order delete, `appointment_items` on appointment delete, `payment_audit_logs` on payment delete, membership ledger on membership delete). Core business histories are not cascaded from orders/appointments.
+- **Foreign keys:** almost every relation is enforced by PostgreSQL foreign keys. Cascades are limited to child records that cannot exist alone (`refresh_tokens` on user delete, `customer_profiles`/`customer_addresses` on user delete, `staff_*` children on staff delete, `order_items`/`order_status_history` on order delete, `appointment_items` on appointment delete, `payment_audit_logs` on payment delete, membership ledger on membership delete). Core business histories are not cascaded from orders/appointments.
 
 ## Transaction boundaries
 
@@ -114,7 +116,7 @@
 
 ## Time and timezone handling
 
-- All `datetime` values are UTC. The mysql2 pool uses `timezone: 'Z'`.
+- All `timestamptz` values are stored as UTC instants. The `pg` driver returns JavaScript `Date` objects, and Drizzle converts written `Date` values to UTC.
 - Availability and seed dates are constructed as Bangkok local wall times and converted with Luxon (`DateTime.fromISO(date, { zone: 'Asia/Bangkok' })` → `.toUTC().toJSDate()`).
 - Report queries convert range boundaries from Bangkok dates to UTC instants (`from 00:00:00+07:00` inclusive, `to+1 day 00:00:00+07:00` exclusive).
 - Dashboard/report daily buckets use `Asia/Bangkok` calendar dates.

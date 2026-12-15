@@ -52,7 +52,7 @@ export class PaymentsMeController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post(':id/submit')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('slip', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
+  @UseInterceptors(FileInterceptor('slip', { storage: memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } }))
   submit(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -77,7 +77,7 @@ export class PaymentsFileController {
     res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.sendFile(file.path);
+    res.send(file.data);
   }
 }
 

@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "build:netlify": "pnpm --filter @serein/shared --filter @serein/types --filter @serein/api build && node scripts/build-netlify-functions.mjs && pnpm --filter @serein/web generate",
+    "deploy:netlify": "node scripts/deploy-netlify.mjs",
     "dev": "turbo run dev --parallel",
     "dev:api": "pnpm --filter @serein/api dev",
     "dev:web": "pnpm --filter @serein/web dev",
@@ -23,6 +25,7 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "prettier": "^3.6.2",
     "turbo": "^2.5.8",
     "typescript": "^5.9.3"

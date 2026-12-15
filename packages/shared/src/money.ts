@@ -1,5 +1,5 @@
 /**
- * Money is stored as DECIMAL(12,2) in MySQL and manipulated as integer satang
+ * Money is stored as DECIMAL(12,2) in PostgreSQL and manipulated as integer satang
  * (minor units) everywhere in TypeScript. No floating point arithmetic is used
  * for prices, discounts or totals.
  */

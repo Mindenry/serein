@@ -2,7 +2,7 @@
 
 ## Goals
 
-1. Prove the critical business invariants against a **real MySQL 8.4 database and Redis** — not mocks.
+1. Prove the critical business invariants against a **real PostgreSQL 18 database** (and Redis when available for cache/jobs) — not mocks.
 2. Demonstrate booking concurrency safety with simultaneous requests.
 3. Exercise every major user journey in a real browser for both commerce and booking.
 4. Keep the suite fast and repeatable from a clean, deterministic seed.
@@ -13,18 +13,19 @@
 | --- | --- | --- | --- |
 | Unit | Vitest | `packages/shared/test/money.test.ts` | Integer money parsing/formatting, float-drift rejection, percentage/fixed coupon calculations and caps, scope eligibility, time parsing and overlap. |
 | Unit | Vitest | `apps/web/test/format.spec.ts` | Bangkok date arithmetic (month/year boundaries), weekday mapping, admin local datetime → UTC, display formatting, status labels/tones. |
-| Integration | Vitest + Supertest + SWC | `apps/api/test/*.spec.ts` | Full NestJS app (guards, pipes, Zod validation, CSRF, DTO mapping) against MySQL + Redis: auth/session, booking, payments, commerce, admin/RBAC/reports/rate limiting. |
+| Integration | Vitest + Supertest + SWC | `apps/api/test/*.spec.ts` | Full NestJS app (guards, pipes, Zod validation, CSRF, DTO mapping) against PostgreSQL 18 (plus Redis DB 1 when running): auth/session, booking, payments, commerce, admin/RBAC/reports/rate limiting, maintenance endpoint. |
 | End-to-end | Playwright (Chromium) | `e2e/tests/customer-journeys.spec.ts` | Real UI journeys across customer, receptionist, owner and staff contexts, including file upload, admin drawers/modals, staff status changes, reports UI and CSV download. |
 | Static | ESLint 9 flat config, `tsc --noEmit`, `nuxt typecheck` | workspace | Type safety, unused code, Vue template lint, Nuxt auto-import awareness. |
 | Build | Turborepo + tsup + tsc + `nuxt build` | workspace | All production bundles build. |
-| Health smoke | manual curl/PowerShell + screenshot script | `e2e/scripts/screenshots.mjs` | Every public/account/admin/staff page renders as an authenticated or guest user; screenshots are captured into `docs/screenshots`. |
+| Health smoke | screenshot script + deployed smoke | `e2e/scripts/screenshots.mjs`, `e2e/scripts/remote-smoke.mjs` | Every public/account/admin/staff page renders as an authenticated or guest user; screenshots are captured into `docs/screenshots`; the remote smoke checks the deployed Netlify site read-only. |
+| Deployed E2E | Playwright | `e2e/tests/customer-journeys.spec.ts` + `e2e/playwright.remote.config.ts` | The same two journeys against `https://serein-studio.netlify.app` (no local web servers), covering the Netlify Function, Neon, slip upload/download and SPA routing. |
 
 ## API integration environment
 
-- **Database:** `TEST_DATABASE_URL` (defaults to `serein_test`). `test/global-setup.ts` runs pending migrations, truncates every data table with foreign-key checks disabled, and executes the deterministic seed against the test database. The development database is never touched by tests.
-- **Redis:** `REDIS_URL` with database index forced to `/1`, isolating test cache keys from development cache.
-- **Jobs:** `ENABLE_JOBS=false` in tests. Expiry is tested deterministically by moving timestamps into the past and invoking the service (e.g. `BookingService.cleanupExpiredHolds`, appointment `POST /appointments` against an expired hold).
-- **Uploads:** `UPLOAD_DIR=uploads-test`; cleaned at the start of every run.
+- **Database:** `TEST_DATABASE_URL` (defaults to `postgresql://serein:serein_dev@localhost:5432/serein_test`). `test/global-setup.ts` runs pending PostgreSQL migrations, empties all 39 data tables with `TRUNCATE ... RESTART IDENTITY CASCADE`, and executes the deterministic seed against the test database. The development database is never touched by API tests.
+- **Redis:** `REDIS_URL` with database index forced to `/1`, isolating test cache keys from development cache. The API also works without Redis (`REDIS_URL=`), as on Netlify.
+- **Jobs:** `ENABLE_JOBS=false` in tests, so BullMQ is not registered. Expiry is tested deterministically by moving timestamps into the past and invoking the service (e.g. `BookingService.cleanupExpiredHolds`, appointment `POST /appointments` against an expired hold). The HTTP maintenance endpoint is tested separately with and without `MAINTENANCE_SECRET`.
+- **Uploads:** payment slips are stored in `payments.slip_data` (`bytea`); no uploads directory is needed. Tests upload PNG bytes and invalid content through the real multipart endpoint.
 - **NestJS metadata:** Vitest uses `unplugin-swc` with `legacyDecorator` and `decoratorMetadata` because esbuild does not emit `emitDecoratorMetadata`; without this, Nest DI fails under Vitest.
 - **Isolation/ordering:** files run sequentially in a single fork (`fileParallelism: false`, `singleFork: true`). Tests create unique customers/emails/keys, read baseline stock dynamically and pick booking dates by scanning availability, so they tolerate the shared seeded state left by earlier tests.
 - **Cookies/CSRF:** `test/helpers.ts` wraps `supertest.agent` sessions. Every state-changing request sends `X-CSRF-Token` taken from the `serein_csrf` cookie, except tests that deliberately omit or corrupt it.
@@ -44,8 +45,8 @@ Missing slip, missing transfer reference and invalid magic bytes are rejected an
 ### `commerce.spec.ts` (4 tests)
 Server-side quote ignores client prices and computes WELCOME10/GLOW150/MEMBER15 scopes, minimum spend, members-only login requirement, service-only coupon rejection in the shop, delivery fee vs. free threshold vs. pickup; idempotent order with reservation (on-hand unchanged, reserved +2), duplicate key does not double-reserve; payment approval commits stock (`SALE_OUT` with before/after), only submitted payments can be approved, owner/reception can process but customer cannot; order completion credits points once and sets `pointsAwardedAt`; invalid transitions rejected (pickup cannot be shipped; completed cannot go back; PAID cannot be set directly); full refund marks order `REFUNDED`, reverses points and records a `REVERSAL`; unpaid cancellation releases reservation (`RELEASED`), rejects payment and blocks second cancel; over-stock order returns `409 OUT_OF_STOCK`; missing address returns 400; short idempotency key returns 400; inventory adjustments record before/after, negative stock is blocked, and reception/staff receive 403 on adjustments.
 
-### `admin.spec.ts` (7 tests)
-Role/permission matrix across customer, staff, reception, manager and owner; settings update validates ranges and unknown keys, invalidates the public business cache immediately, writes an audit log and can be restored; hostile search strings are handled safely; malformed UUID/query parameters return 400; catalogue creation writes opening stock as `PURCHASE_IN`, cost price is not leaked publicly, duplicate SKU/category are 409, category deletion of an in-use category is 409, empty category delete works; all 8 report types return cards/tables with live data, CSV export has the correct content type/filename/header, invalid report type/date ranges are 400; dashboard aggregates are internally consistent; public contact endpoint returns 429 after 5 requests.
+### `admin.spec.ts` (8 tests)
+Role/permission matrix across customer, staff, reception, manager and owner; settings update validates ranges and unknown keys, invalidates the public business cache immediately, writes an audit log and can be restored; hostile search strings are handled safely; malformed UUID/query parameters return 400; catalogue creation writes opening stock as `PURCHASE_IN`, cost price is not leaked publicly, duplicate SKU/category are 409, category deletion of an in-use category is 409, empty category delete works; all 8 report types return cards/tables with live data, CSV export has the correct content type/filename/header, invalid report type/date ranges are 400; dashboard aggregates are internally consistent; public contact endpoint returns 429 after 5 requests; `POST /api/v1/internal/maintenance` rejects missing/wrong secrets with 401 and returns the maintenance summary with the configured secret.
 
 ## End-to-end scenarios (Playwright)
 
@@ -58,6 +59,10 @@ Both tests use a fresh browser context and a newly registered customer with a un
 
 `apps/api/src/db/seed.ts` creates fixed UUID-style IDs, relative dates anchored to the seed day in Asia/Bangkok, deterministic pseudo-random choices, and no external network calls. Re-running `db:seed` on a non-empty database is a no-op; tests always truncate and reseed through the explicit test global setup.
 
+## Production verification
+
+`e2e/playwright.remote.config.ts` runs the same two journeys with no local web servers against `E2E_BASE_URL` (default `https://serein-studio.netlify.app`). `e2e/scripts/remote-smoke.mjs` is a faster read-only check of 12 public/admin/customer views against a deployed site. The hosted database was restored from the pristine seed dump after the remote E2E run.
+
 ## What is not automated
 
 - **Email/SMS delivery** — not implemented, so not tested.
@@ -66,7 +71,8 @@ Both tests use a fresh browser context and a newly registered customer with a un
 - **Docker image builds / container run** — Compose config was validated, but images were not built in this environment (see Test Results).
 - **PDF slip upload E2E** — magic-byte validation covers PNG/JPEG/WebP/PDF in code and PNG/HTML-like content are tested; Playwright uploads a PNG sample only.
 - **Load/performance testing** — not performed. The concurrency test covers correctness under one simultaneous race, not sustained load.
-- **Automatic unpaid-order expiry job** — no job exists in this release, so none is tested.
+- **Automatic unpaid-order expiry job** — no job exists in this release, so none is tested (appointment expiry exists and is covered by service tests and the maintenance endpoint).
+- **Netlify scheduled-function timer** — the scheduled function and the secret-protected endpoint it calls are deployed and the endpoint is tested; waiting for an automatic cron firing and reading Netlify's scheduler logs was not done in this environment.
 
 ## Running
 
@@ -77,6 +83,9 @@ pnpm --filter @serein/api test
 pnpm --filter @serein/e2e test
 # or everything via Turborepo (includes Playwright because e2e is a workspace package)
 pnpm test
+# deployed site
+node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app
+E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts
 ```
 
 The E2E suite expects the dev seed in `DATABASE_URL`, and the configured demo accounts unchanged.
