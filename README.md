@@ -156,7 +156,7 @@ Results from the last local run on 18 December 2026:
 | `pnpm audit --prod` | 0 vulnerabilities |
 | `docker compose config` | valid; Docker images build in CI |
 
-The deployed Netlify demo (<https://serein-studio.netlify.app>) was last audited on 15 December 2026: Playwright journeys 2 of 2 passed, remote smoke 13 of 13 checks passed, live audit 51 pages, 48 checks and 64 links passed (one low note for the SPA soft 404), and the axe scan reported 22 pages with 0 WCAG A/AA violations.
+The deployed Netlify demo (<https://serein-studio.netlify.app>) was last audited on 18 December 2026 after the completion-systems deploy: remote smoke 13 of 13 checks passed, live audit 51 pages, 48 checks and 63 links passed (one low note for the SPA soft 404), axe scan 23 pages with 0 WCAG A/AA violations, and the deployed command-palette Playwright spec passed 2 of 2. The two mutating customer journeys were last run against the deployed site on 15 December 2026 (2 of 2 passed).
 
 The audit script and the report behind those numbers are described in [docs/testing/LIVE_AUDIT.md](docs/testing/LIVE_AUDIT.md). Test strategy and history are in [docs/testing/TEST_STRATEGY.md](docs/testing/TEST_STRATEGY.md) and [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md).
 

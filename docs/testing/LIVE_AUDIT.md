@@ -129,3 +129,25 @@ pnpm audit --prod
 ### Final redesign deploy (`6b215e5c1b55f412042ce2df`)
 
 The Nocturne Botanica redesign (ADR-017) was deployed on 15 December 2026 after the audit above. The same checks were re-run against the final deploy: live audit 51 pages / 48 checks / 64 links with only the low SPA soft-404 note, axe-core 22 pages / 0 violations, remote smoke 13/13, deployed Playwright journeys 2/2, and `pnpm audit --prod` 0 vulnerabilities. The redesign pass fixed a 10 px mobile booking overflow found on the earlier audit and a Drizzle correlated-subquery bug that made public category counts return 0. Neon was restored from the pristine seed dump after the remote journeys.
+
+### Completion systems and compact footer deploy (`6b253cecdc4e6e3542cff028`) — 18 December 2026
+
+Migration `0001` (the `reviews` table) was applied to Neon and six synthetic demo reviews were inserted (three approved on Renewal Serum, one approved on Signature Radiance Facial, one pending and one rejected for the moderation queue), then the site was deployed.
+
+First deploy (`6b253b79d4212e84dde40b1c`) surfaced two defects, both fixed and re-verified on the redeploy:
+
+- **Account detail pages requested an invalid sort.** `useCatalogResolve` sent `sort=name` to `/public/products` and `/public/services` on completed order and appointment detail pages; the API only accepts `name_asc`, so both calls returned 400. Fixed to `name_asc`; the live audit then reported no failed API calls on customer order or appointment detail.
+- **Manifest served as `application/octet-stream`.** Added a `netlify.toml` header rule for `/manifest.webmanifest`; live now returns `application/manifest+json`.
+
+Checks on the redeploy:
+
+| Check | Result |
+| --- | --- |
+| Live audit (`audit-live.mjs`) | 51 pages, 48/48 checks, 63 internal links 200; only the low SPA soft-404 note remains (0 medium/high issues) |
+| Remote smoke (`remote-smoke.mjs`) | 13/13 checks passed |
+| axe-core (`axe-audit.mjs`) | 23 pages (including `/admin/reviews`), 0 WCAG A/AA violations |
+| Deployed Playwright palette spec | 2/2 passed (`storefront-tools.spec.ts`, read-only) |
+| Live feature probe | Product detail renders the 4.7 average and 3 approved reviews; JSON-LD `Product` carries `AggregateRating` 4.7/3 alongside `BeautySalon`, `WebSite` and `BreadcrumbList`; manifest link present; service worker active with a controller; footer status line live; guest `?review=1` keeps the form closed; zero console errors |
+| Hosted API | `/api/v1/public/reviews` returns count 3 / average 4.7 for Renewal Serum and count 1 / average 5 for Signature Radiance Facial; `/api/v1/health/ready` 200 |
+
+The two mutating customer journeys were not re-run against production on this date (they were last run on the 15 December deploy, 2/2); the local suite covers them on every run.

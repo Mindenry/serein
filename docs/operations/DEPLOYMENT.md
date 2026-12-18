@@ -31,7 +31,7 @@ Browser ──HTTPS──▶ Netlify CDN
 - Functions directory `netlify/functions-dist` (generated; gitignored) with esbuild bundling.
 - Build environment: `NODE_VERSION=22`, `NUXT_SPA=true`, `NUXT_PUBLIC_SITE_URL=https://serein-studio.netlify.app`, `PNPM_FLAGS=--shamefully-hoist`.
 - Redirects: `/api/*` → function `api` (force), `/*` → `/index.html` 200.
-- Static headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`. Function responses set their own headers in code (Nest/Helmet).
+- Static headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, a `Content-Security-Policy` on `/*`, and `Content-Type: application/manifest+json` for `/manifest.webmanifest`. Function responses set their own headers in code (Nest/Helmet).
 
 ### Remove the Netlify badge
 
@@ -80,6 +80,8 @@ NETLIFY_SITE_ID=cc5b03ec-b816-49c8-a1a3-626ae4b2c784 pnpm deploy:netlify
 Continuous deployment from Git also works: connect the repository to the `serein-studio` site and set `DATABASE_URL`, `JWT_ACCESS_SECRET` and the other runtime variables in the Netlify UI. `netlify.toml` supplies the build and routing settings.
 
 ### Database migrations and seed on Neon
+
+Apply new migrations to Neon **before** deploying code that reads the new schema (`0001` adds the `reviews` table). The production `DATABASE_URL` is stored in the Netlify site environment; `npx netlify-cli env:list --context production --json --site cc5b03ec-b816-49c8-a1a3-626ae4b2c784`, run from a directory outside the pnpm workspace so the CLI does not prompt for a project, prints it without touching the repository.
 
 ```bash
 # Apply migrations (idempotent, forward-only)
