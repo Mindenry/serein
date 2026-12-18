@@ -1,0 +1,102 @@
+/* SEREIN motion layer — reveal on scroll, page transition, reduced motion.
+   One easing (--ease-out), three durations (--dur-1/2/3), transform + opacity only.
+   Hiding is applied by the reveal plugin (class .reveal-pending), so content
+   stays visible when JavaScript never runs. */
+
+/* ── Reveal on scroll ───────────────────────────────────────────────
+   Opt-in: data-reveal on an element, or data-stagger on a container to
+   reveal its children with an 80ms step (tagged by the reveal plugin). */
+[data-reveal].reveal-pending {
+  opacity: 0;
+  transform: translateY(12px);
+  filter: blur(4px);
+  transition:
+    opacity var(--dur-3) var(--ease-out),
+    transform var(--dur-3) var(--ease-out),
+    filter var(--dur-3) var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+[data-reveal].reveal-pending.is-visible {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* ── Page transition (Nuxt pageTransition: name="page", mode out-in) ── */
+.page-enter-active {
+  transition:
+    opacity var(--dur-3) var(--ease-out),
+    transform var(--dur-3) var(--ease-out);
+}
+
+.page-leave-active {
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────
+   Case by case, per the motion guide: no global 0.01ms duration hack
+   (it makes animations jarring and kills color transitions). Spatial
+   movement and looping animations switch off; color and background
+   transitions stay enabled; every element lands in its final state.  */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  /* Reveals and page transitions land instantly at their final state. */
+  [data-reveal].reveal-pending {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+
+  .page-enter-active,
+  .page-leave-active {
+    transition: none;
+  }
+
+  .page-enter-from,
+  .page-leave-to {
+    transform: none;
+    opacity: 1;
+  }
+
+  /* One-shot entrances and looping indicators draw no motion at all:
+     their final state stays visible (a spinner holds a static ring). */
+  .hero-stage-copy,
+  .hero-stage-visual,
+  .spinner,
+  .skeleton,
+  .toast,
+  dialog.modal,
+  .mobile-nav-enter-active .mobile-nav-links a,
+  .mobile-nav-enter-active .mobile-nav-actions {
+    animation: none;
+  }
+
+  /* Hover image zooms are spatial; the hover color changes stay. */
+  .hero-frame:hover img,
+  .product-card:hover .product-media img,
+  .service-card:hover .service-media img,
+  .home-category:hover img {
+    transform: none;
+  }
+
+  .palette-enter-from .palette-dialog {
+    transform: none;
+  }
+}

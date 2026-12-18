@@ -23,8 +23,10 @@ export default defineNuxtConfig({
     '@fontsource/ibm-plex-mono/500.css',
     '~/assets/css/main.css',
     '~/assets/css/atelier.css',
+    '~/assets/css/motion.css',
   ],
   app: {
+    pageTransition: { name: 'page', mode: 'out-in' },
     head: {
       htmlAttrs: { lang: 'en' },
       titleTemplate: '%s · SEREIN',
@@ -47,10 +49,14 @@ export default defineNuxtConfig({
         { name: 'twitter:title', content: defaultTitle },
         { name: 'twitter:description', content: defaultDescription },
         { name: 'twitter:image', content: `${siteUrl}/og-image.jpg` },
+        { name: 'application-name', content: 'SEREIN' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'preconnect', href: 'https://images.unsplash.com' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'apple-touch-icon', href: '/icons/apple-touch-180.png', sizes: '180x180' },
       ],
     },
   },

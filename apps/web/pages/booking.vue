@@ -317,7 +317,7 @@ useHead({ title: 'Book a treatment' });
 <template>
   <div>
     <section class="page-hero" style="padding-bottom: 32px">
-      <div class="wrap page-hero-grid">
+      <div class="wrap page-hero-grid" data-reveal>
         <div>
           <nav class="breadcrumbs" aria-label="Breadcrumbs">
             <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Booking</span>

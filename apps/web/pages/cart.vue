@@ -67,7 +67,7 @@ useHead({ title: 'Your bag' });
 <template>
   <div>
     <section class="page-hero" style="padding-bottom: 36px">
-      <div class="wrap">
+      <div class="wrap" data-reveal>
         <nav class="breadcrumbs" aria-label="Breadcrumbs">
           <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Bag</span>
         </nav>
@@ -78,7 +78,7 @@ useHead({ title: 'Your bag' });
 
     <section class="section-tight" style="padding-top: 28px">
       <div class="wrap">
-        <div v-if="cart.items.value.length === 0" key="cart-empty" class="empty-state panel">
+        <div v-if="cart.items.value.length === 0" key="cart-empty" class="empty-state panel" data-reveal>
           <UiIcon name="bag" :size="30" />
           <h3>Your bag is waiting.</h3>
           <p>Explore the collection and add a formula or two — your selection will be kept on this device.</p>

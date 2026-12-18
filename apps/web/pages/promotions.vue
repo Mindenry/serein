@@ -24,7 +24,7 @@ useSeoMeta({ description: 'Current SEREIN offers on skincare, fragrance, wellnes
 <template>
   <div>
     <section class="page-hero">
-      <div class="wrap page-hero-grid">
+      <div class="wrap page-hero-grid" data-reveal>
         <div>
           <nav class="breadcrumbs" aria-label="Breadcrumbs">
             <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Offers</span>
@@ -39,18 +39,18 @@ useSeoMeta({ description: 'Current SEREIN offers on skincare, fragrance, wellnes
     <section class="section-tight">
       <div class="wrap">
         <div v-if="pending && !promotions" class="loading-block"><span class="spinner" /> Loading current offers…</div>
-        <div v-else-if="error" class="empty-state panel">
+        <div v-else-if="error" class="empty-state panel" data-reveal>
           <h3>We couldn't load offers.</h3>
           <p>{{ error.message }}</p>
           <button type="button" class="btn btn-primary btn-sm" @click="refresh()">Try again</button>
         </div>
-        <div v-else-if="!promotions || promotions.length === 0" class="empty-state panel">
+        <div v-else-if="!promotions || promotions.length === 0" class="empty-state panel" data-reveal>
           <UiIcon name="gift" :size="28" />
           <h3>No public offers right now.</h3>
           <p>There are always points to earn as a member. Sign in to see your rewards.</p>
           <NuxtLink :to="auth.isAuthenticated.value ? '/account/membership' : '/register'" class="btn btn-primary btn-sm">Join SEREIN</NuxtLink>
         </div>
-        <div v-else class="promo-cards">
+        <div v-else class="promo-cards" data-stagger>
           <article v-for="promo in promotions" :key="promo.id" class="promo-card">
             <div class="flex between items-center gap-8">
               <span class="badge bronze">{{ promo.scope === 'ALL' ? 'Products & services' : promo.scope === 'PRODUCT' ? 'Products' : 'Treatments' }}</span>
@@ -76,7 +76,7 @@ useSeoMeta({ description: 'Current SEREIN offers on skincare, fragrance, wellnes
           </article>
         </div>
 
-        <div class="promo-band" style="margin-top: 40px">
+        <div class="promo-band" style="margin-top: 40px" data-reveal>
           <div>
             <span class="eyebrow" style="color: #d9c5ac">Serein membership</span>
             <h2>Points with every completed order.</h2>

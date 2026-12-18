@@ -52,7 +52,7 @@ useHead({ title: 'Sign in' });
 
 <template>
   <div class="auth-shell">
-    <div class="auth-visual">
+    <div class="auth-visual" data-reveal>
       <img src="/images/site/about.jpg" alt="Warm light in a SEREIN treatment room" width="1000" height="1250" />
       <div class="auth-visual-copy">
         <blockquote>“A quiet hour, kept just for you.”</blockquote>
@@ -86,7 +86,7 @@ useHead({ title: 'Sign in' });
           <NuxtLink :to="{ path: '/register', query: redirect ? { redirect } : {} }">Create an account</NuxtLink>
         </p>
 
-        <div class="demo-box">
+        <div class="demo-box" data-reveal>
           <strong>Demo accounts — no real data</strong>
           <p style="margin-bottom: 8px">Select an account to fill the form, then press Sign in.</p>
           <div style="display: grid; gap: 6px">

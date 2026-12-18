@@ -41,7 +41,7 @@ useHead({ title: 'Contact & visit' });
 <template>
   <div>
     <section class="page-hero">
-      <div class="wrap page-hero-grid">
+      <div class="wrap page-hero-grid" data-reveal>
         <div>
           <nav class="breadcrumbs" aria-label="Breadcrumbs">
             <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Visit</span>
@@ -103,7 +103,7 @@ useHead({ title: 'Contact & visit' });
           </form>
         </div>
 
-        <aside>
+        <aside data-reveal>
           <div class="contact-info-list" style="margin-top: 0">
             <div class="contact-info-item">
               <UiIcon name="pin" :size="19" />

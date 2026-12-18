@@ -21,6 +21,24 @@ const cancelReason = ref('');
 const cancelling = ref(false);
 const cancelError = ref('');
 
+// productId → shop slug for the review deep link; resolved after hydration so
+// the SSR markup stays identical on both sides.
+const reviewSlugs = ref<Record<string, string | null>>({});
+watch(
+  () => (order.value?.status === 'COMPLETED' ? order.value.items.map((item) => item.productId) : []),
+  async (productIds) => {
+    const missing = productIds.filter((productId) => !(productId in reviewSlugs.value));
+    if (missing.length === 0) return;
+    const slugs = await Promise.all(missing.map((productId) => resolveProductSlug(productId)));
+    const resolved: Record<string, string | null> = {};
+    missing.forEach((productId, index) => {
+      resolved[productId] = slugs[index] ?? null;
+    });
+    reviewSlugs.value = { ...reviewSlugs.value, ...resolved };
+  },
+  { immediate: true },
+);
+
 const hasSubmittedPayment = computed(() => Boolean(order.value?.payments.some((payment) => payment.status === 'SUBMITTED')));
 const shippingLines = computed(() => {
   if (!order.value?.shippingAddress) return [];
@@ -140,6 +158,13 @@ useHead({ title: computed(() => (order.value ? `Order ${order.value.orderNumber}
                 <div class="oi-main">
                   <strong>{{ item.productName }}</strong>
                   <span>{{ item.variantName }} · Qty {{ item.quantity }} · {{ fmt.money(item.unitPrice) }} each</span>
+                  <NuxtLink
+                    v-if="order.status === 'COMPLETED' && reviewSlugs[item.productId]"
+                    :to="`/shop/${reviewSlugs[item.productId]}#reviews?review=1`"
+                    class="btn-link"
+                  >
+                    Write a review <UiIcon name="arrow-right" :size="14" />
+                  </NuxtLink>
                 </div>
                 <div class="oi-total">{{ fmt.money(item.lineTotal) }}</div>
               </div>

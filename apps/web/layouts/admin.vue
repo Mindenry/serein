@@ -38,6 +38,7 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
       { to: '/admin/staff', label: 'Staff', icon: 'staff', permission: 'staff:read' },
       { to: '/admin/schedules', label: 'Schedules', icon: 'calendar', permission: 'schedules:read' },
       { to: '/admin/customers', label: 'Customers', icon: 'customers', permission: 'customers:read' },
+      { to: '/admin/reviews', label: 'Reviews', icon: 'star', permission: 'settings:read' },
       { to: '/admin/membership', label: 'Membership', icon: 'membership', permission: 'membership:read' },
     ],
   },

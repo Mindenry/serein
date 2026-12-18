@@ -7,7 +7,7 @@ useSeoMeta({ description: 'Find SEREIN Studio on Sukhumvit Soi 31 in Watthana, B
 <template>
   <div>
     <section class="page-hero">
-      <div class="wrap page-hero-grid">
+      <div class="wrap page-hero-grid" data-reveal>
         <div>
           <nav class="breadcrumbs" aria-label="Breadcrumbs">
             <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Visit</span>
@@ -21,7 +21,7 @@ useSeoMeta({ description: 'Find SEREIN Studio on Sukhumvit Soi 31 in Watthana, B
 
     <section class="section-tight">
       <div class="wrap visit-grid">
-        <div>
+        <div data-reveal>
           <div class="visit-media" style="aspect-ratio: 16/10; margin-bottom: 26px">
             <img src="/images/site/interior.jpg" alt="SEREIN Studio reception area" width="1100" height="700" />
           </div>
@@ -42,7 +42,7 @@ useSeoMeta({ description: 'Find SEREIN Studio on Sukhumvit Soi 31 in Watthana, B
             <NuxtLink to="/booking" class="btn btn-primary btn-sm">Book a treatment</NuxtLink>
           </div>
         </div>
-        <aside class="panel panel-pad">
+        <aside class="panel panel-pad" data-reveal style="--reveal-delay: 100ms">
           <span class="eyebrow">Before you arrive</span>
           <h3 class="serif" style="font-size: 30px; margin: 12px 0 16px">A few helpful notes.</h3>
           <div class="stack-md">

@@ -88,7 +88,7 @@ async function copyCode(code: string): Promise<void> {
     </section>
 
     <section class="belief-rail" aria-label="Studio benefits">
-      <div class="wrap belief-grid">
+      <div class="wrap belief-grid" data-stagger>
         <div v-for="(value, index) in values" :key="value.title" class="belief-item">
           <span class="belief-num">0{{ index + 1 }}</span>
           <span class="belief-icon"><UiIcon :name="value.icon" :size="19" /></span>
@@ -114,13 +114,13 @@ async function copyCode(code: string): Promise<void> {
     <template v-else-if="data">
       <section class="section home-collection" aria-labelledby="featured-title">
         <div class="wrap">
-          <div class="section-head collection-head">
+          <div class="section-head collection-head" data-reveal>
             <div>
               <h2 id="featured-title">Formulas for the quiet moments.</h2>
             </div>
             <NuxtLink to="/shop" class="btn-link">View all products <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
-          <div v-if="data.products.length" class="product-grid home-product-grid">
+          <div v-if="data.products.length" class="product-grid home-product-grid" data-stagger>
             <ProductCard v-for="(product, index) in data.products.slice(0, 4)" :key="product.id" :product="product" :class="{ 'featured-card': index === 0 }" />
           </div>
           <div v-else class="empty-state panel">
@@ -132,13 +132,13 @@ async function copyCode(code: string): Promise<void> {
 
       <section class="section-tight home-categories-section" aria-labelledby="categories-title">
         <div class="wrap">
-          <div class="section-head collection-head">
+          <div class="section-head collection-head" data-reveal>
             <div>
               <h2 id="categories-title">Find your starting point.</h2>
             </div>
             <NuxtLink to="/shop" class="btn-link">Browse the full range <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
-          <div class="home-categories">
+          <div class="home-categories" data-stagger>
             <NuxtLink v-for="category in data.categories" :key="category.id" :to="{ path: '/shop', query: { category: category.slug } }" class="home-category">
               <img :src="category.imageUrl || '/images/products/serum.jpg'" :alt="category.name" loading="lazy" width="500" height="650" />
               <span class="home-category-label">
@@ -153,14 +153,14 @@ async function copyCode(code: string): Promise<void> {
 
       <section class="section section-dark home-treatments" aria-labelledby="treatments-title">
         <div class="wrap">
-          <div class="section-head collection-head">
+          <div class="section-head collection-head" data-reveal>
             <div>
               <h2 id="treatments-title">Time that is entirely yours.</h2>
               <p class="lead">Every appointment begins with a short consultation, so pressure, products and pace suit you on the day.</p>
             </div>
             <NuxtLink to="/services" class="btn-link">Explore all treatments <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
-          <div v-if="featuredServices.length" class="service-grid home-service-grid">
+          <div v-if="featuredServices.length" class="service-grid home-service-grid" data-stagger>
             <ServiceCard v-for="service in featuredServices" :key="service.id" :service="service" />
           </div>
           <div v-else class="empty-state panel">
@@ -172,11 +172,11 @@ async function copyCode(code: string): Promise<void> {
 
       <section class="section home-story" aria-labelledby="story-title">
         <div class="wrap story-grid">
-          <div class="story-visual">
+          <div class="story-visual" data-reveal>
             <img src="/images/site/story.jpg" alt="Warm towels and botanicals prepared for a treatment at SEREIN" width="900" height="1125" loading="lazy" />
             <div class="story-stamp"><strong>S</strong><span>One studio<br />Bangkok</span></div>
           </div>
-          <div class="story-copy">
+          <div class="story-copy" data-reveal style="--reveal-delay: 100ms">
             <h2 id="story-title">Less noise. More ritual.</h2>
             <p class="lead">Serein is the calm light that falls after rain. We built the studio around that feeling: soft light, warm hands, and treatments that make room for you to slow down.</p>
             <p class="muted">Our aestheticians and therapists work as one small team, so your skin and body are treated as a whole, never as a menu of add-ons.</p>
@@ -201,7 +201,7 @@ async function copyCode(code: string): Promise<void> {
 
       <section v-if="primaryPromo" class="home-promo">
         <div class="wrap">
-          <div class="promo-band">
+          <div class="promo-band" data-reveal>
             <div class="promo-copy">
               <h2>{{ primaryPromo.name }}</h2>
               <p>{{ primaryPromo.description || 'A little something to begin your SEREIN ritual.' }} Apply at checkout on orders over {{ fmt.money(primaryPromo.minSpend) }}.</p>
@@ -225,11 +225,11 @@ async function copyCode(code: string): Promise<void> {
 
       <section class="section home-notes" aria-labelledby="notes-title">
         <div class="wrap">
-          <div class="notes-head">
+          <div class="notes-head" data-reveal>
             <h2 id="notes-title">Notes from our demo guests.</h2>
             <p class="lead">Seeded sample reviews for this demonstration build. Real reviews will appear here as guests share them.</p>
           </div>
-          <div v-if="data.testimonials.length" class="testimonial-grid">
+          <div v-if="data.testimonials.length" class="testimonial-grid" data-stagger>
             <figure v-for="review in data.testimonials" :key="review.id" class="testimonial">
               <div class="testimonial-stars" role="img" :aria-label="`${review.rating} out of 5`">
                 <UiIcon v-for="n in review.rating" :key="n" name="star" :size="14" />
@@ -250,7 +250,7 @@ async function copyCode(code: string): Promise<void> {
 
       <section class="section home-cta" aria-labelledby="booking-cta-title">
         <div class="wrap">
-          <div class="cta-split">
+          <div class="cta-split" data-reveal>
             <div class="cta-split-copy">
               <h2 id="booking-cta-title">Reserve an hour for yourself.</h2>
               <p>Choose a treatment, pick your therapist and a time that suits you. A 10-minute hold secures your slot while you pay the deposit (demo / sandbox).</p>
@@ -268,7 +268,7 @@ async function copyCode(code: string): Promise<void> {
 
       <section class="section home-visit" aria-labelledby="visit-title">
         <div class="wrap visit-grid">
-          <div class="visit-copy">
+          <div class="visit-copy" data-reveal>
             <h2 id="visit-title">A quiet corner of Sukhumvit.</h2>
             <p class="lead">Find us on Sukhumvit Soi 31 in Watthana, a short walk from BTS Phrom Phong. Arrive ten minutes early for tea and a consultation.</p>
             <ul class="visit-hours">
@@ -282,7 +282,7 @@ async function copyCode(code: string): Promise<void> {
               <NuxtLink to="/locations" class="btn-link">Studio details <UiIcon name="arrow-right" :size="15" /></NuxtLink>
             </div>
           </div>
-          <div class="visit-media">
+          <div class="visit-media" data-reveal style="--reveal-delay: 100ms">
             <img src="/images/site/interior.jpg" alt="The light-filled reception area at SEREIN Studio" width="1100" height="760" loading="lazy" />
           </div>
         </div>

@@ -8,7 +8,7 @@ useSeoMeta({
 <template>
   <div>
     <section class="page-hero">
-      <div class="wrap page-hero-grid">
+      <div class="wrap page-hero-grid" data-reveal>
         <div>
           <nav class="breadcrumbs" aria-label="Breadcrumbs">
             <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">About</span>
@@ -22,10 +22,10 @@ useSeoMeta({
 
     <section class="section-tight">
       <div class="wrap editorial-split">
-        <div class="editorial-media">
+        <div class="editorial-media" data-reveal>
           <img src="/images/site/about.jpg" alt="A therapist preparing a treatment room at SEREIN" width="900" height="1125" />
         </div>
-        <div class="editorial-copy">
+        <div class="editorial-copy" data-reveal style="--reveal-delay: 100ms">
           <span class="eyebrow">Why we opened</span>
           <h2>A small studio with a long memory.</h2>
           <p>SEREIN began with a simple frustration: beauty treatments that felt hurried, and skincare that asked too much of the skin. We wanted a place where the consultation matters as much as the treatment, and where you leave with a routine you can actually keep.</p>
@@ -38,13 +38,13 @@ useSeoMeta({
 
     <section class="section section-surface">
       <div class="wrap">
-        <div class="section-head section-head-center">
+        <div class="section-head section-head-center" data-reveal>
           <div>
             <span class="eyebrow no-rule">What we hold to</span>
             <h2>Three quiet principles.</h2>
           </div>
         </div>
-        <div class="value-grid">
+        <div class="value-grid" data-stagger>
           <div class="value-card">
             <span class="value-index">01</span>
             <h3>Skin first, always</h3>
@@ -66,7 +66,7 @@ useSeoMeta({
 
     <section class="section">
       <div class="wrap">
-        <div class="cta-split">
+        <div class="cta-split" data-reveal>
           <div class="cta-split-copy">
             <span class="eyebrow" style="color: #d9c5ac">Visit us</span>
             <h2>The door is on Soi 31.</h2>

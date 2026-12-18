@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { ServiceDetail, ServiceSummary } from '@serein/types';
+import type { ReviewSummary, ServiceDetail, ServiceSummary } from '@serein/types';
 
 const route = useRoute();
 const api = useApi();
 const fmt = useFormat();
+const reviewSummary = ref<ReviewSummary | null>(null);
 
 const slug = computed(() => String(route.params.slug));
 const { data: service, pending, error, refresh } = await useAsyncData(
@@ -22,6 +23,56 @@ useHead({ title: computed(() => (service.value ? service.value.detail.name : 'Tr
 useSeoMeta({
   description: computed(() => service.value?.detail.shortDescription ?? 'SEREIN treatment menu.'),
 });
+
+const config = useRuntimeConfig();
+const siteUrl = String(config.public.siteUrl).replace(/\/$/, '');
+
+const jsonLdScripts = computed(() => {
+  const detail = service.value?.detail;
+  if (!detail) return [];
+  const canonical = `${siteUrl}${route.path}`;
+  const image = detail.imageUrl ? (detail.imageUrl.startsWith('http') ? detail.imageUrl : `${siteUrl}${detail.imageUrl}`) : undefined;
+
+  const serviceLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: detail.name,
+    description: detail.shortDescription,
+    image,
+    serviceType: detail.categoryName,
+    provider: { '@type': 'BeautySalon', '@id': `${siteUrl}/#business`, name: 'SEREIN' },
+    areaServed: 'Bangkok',
+    offers: {
+      '@type': 'Offer',
+      url: canonical,
+      priceCurrency: 'THB',
+      price: detail.price,
+    },
+    ...(reviewSummary.value && reviewSummary.value.count > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: reviewSummary.value.average,
+            reviewCount: reviewSummary.value.count,
+          },
+        }
+      : {}),
+  };
+
+  const breadcrumbs = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Treatments', item: `${siteUrl}/services` },
+      { '@type': 'ListItem', position: 3, name: detail.name, item: canonical },
+    ],
+  };
+
+  return [serviceLd, breadcrumbs].map((data) => ({ type: 'application/ld+json' as const, innerHTML: JSON.stringify(data) }));
+});
+
+useHead({ script: jsonLdScripts });
 </script>
 
 <template>
@@ -38,7 +89,7 @@ useSeoMeta({
     </div>
 
     <div v-else-if="error || !service" class="wrap section">
-      <div class="empty-state panel">
+      <div class="empty-state panel" data-reveal>
         <h3>This treatment isn't available.</h3>
         <p>{{ error?.message || 'It may have been renamed or taken off the menu.' }}</p>
         <div class="flex gap-8 wrap-flex">
@@ -132,16 +183,22 @@ useSeoMeta({
         </div>
       </section>
 
+      <section class="section-tight">
+        <div class="wrap">
+          <ReviewSection target-type="SERVICE" :target-id="service.detail.id" @loaded="reviewSummary = $event" />
+        </div>
+      </section>
+
       <section v-if="service.related.length" class="section section-surface">
         <div class="wrap">
-          <div class="section-head">
+          <div class="section-head" data-reveal>
             <div>
               <span class="eyebrow">You may also consider</span>
               <h2 style="font-size: clamp(32px, 3.4vw, 48px)">More from {{ service.detail.categoryName }}.</h2>
             </div>
             <NuxtLink :to="{ path: '/services', query: { category: service.detail.categorySlug } }" class="btn-link">View category <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
-          <div class="service-grid">
+          <div class="service-grid" data-stagger>
             <ServiceCard v-for="item in service.related" :key="item.id" :service="item" />
           </div>
         </div>

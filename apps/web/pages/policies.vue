@@ -6,7 +6,7 @@ useSeoMeta({ description: 'SEREIN studio policies for bookings, deposits, delive
 <template>
   <div>
     <section class="page-hero">
-      <div class="wrap page-hero-grid">
+      <div class="wrap page-hero-grid" data-reveal>
         <div>
           <nav class="breadcrumbs" aria-label="Breadcrumbs">
             <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Policies</span>
@@ -19,7 +19,7 @@ useSeoMeta({ description: 'SEREIN studio policies for bookings, deposits, delive
     </section>
 
     <section class="section-tight">
-      <div class="wrap-narrow prose">
+      <div class="wrap-narrow prose" data-reveal>
         <div class="notice" style="margin-bottom: 26px">
           <UiIcon name="info" :size="18" style="flex-shrink: 0; margin-top: 2px" />
           <span><strong>Demonstration build.</strong> All payments, customers and reviews are synthetic. Payments use a sandbox provider and never move real money. Replace these policies with reviewed legal terms before launching commercially.</span>

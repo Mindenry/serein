@@ -80,6 +80,7 @@ await login(owner, 'owner@serein.example', 'Owner@12345!');
 await scan(owner, 'admin dashboard', '/admin');
 await scan(owner, 'admin calendar', '/admin/calendar');
 await scan(owner, 'admin payments', '/admin/payments');
+await scan(owner, 'admin reviews', '/admin/reviews');
 await scan(owner, 'admin reports', '/admin/reports');
 await owner.close();
 

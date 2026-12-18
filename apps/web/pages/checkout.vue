@@ -160,7 +160,7 @@ useHead({ title: 'Checkout' });
 <template>
   <div>
     <section class="page-hero" style="padding-bottom: 32px">
-      <div class="wrap">
+      <div class="wrap" data-reveal>
         <nav class="breadcrumbs" aria-label="Breadcrumbs">
           <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" />
           <NuxtLink to="/cart">Bag</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Checkout</span>
@@ -172,7 +172,7 @@ useHead({ title: 'Checkout' });
 
     <section class="section-tight" style="padding-top: 26px">
       <div class="wrap">
-        <div v-if="items.length === 0" class="empty-state panel">
+        <div v-if="items.length === 0" class="empty-state panel" data-reveal>
           <UiIcon name="bag" :size="30" />
           <h3>Your bag is empty.</h3>
           <p>Add something from the collection before heading to checkout.</p>

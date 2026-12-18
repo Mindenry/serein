@@ -40,6 +40,17 @@ const balanceAtStudioMinor = computed(() => {
 });
 const timeline = computed(() => appointment.value?.history ?? []);
 
+// service → public detail slug for the review deep link; resolved after
+// hydration so the SSR markup stays identical on both sides.
+const reviewSlug = ref<string | null>(null);
+watch(
+  () => (appointment.value?.status === 'COMPLETED' ? appointment.value.serviceId : null),
+  async (serviceId) => {
+    reviewSlug.value = serviceId ? await resolveServiceSlug(serviceId) : null;
+  },
+  { immediate: true },
+);
+
 let poll: ReturnType<typeof setInterval> | null = null;
 watch(
   hasSubmittedPayment,
@@ -275,6 +286,14 @@ useHead({ title: computed(() => (appointment.value ? `Appointment ${appointment.
                   <span class="eyebrow no-rule">Your treatment</span>
                   <h3 class="serif" style="font-size: 30px; margin: 6px 0 4px">{{ appointment.serviceName }}</h3>
                   <p class="muted" style="font-size: 13.5px">{{ appointment.durationMinutes }} minutes in a private room, including consultation and aftercare advice.</p>
+                  <NuxtLink
+                    v-if="appointment.status === 'COMPLETED' && reviewSlug"
+                    :to="`/services/${reviewSlug}#reviews?review=1`"
+                    class="btn-link"
+                    style="margin-top: 8px"
+                  >
+                    Write a review <UiIcon name="arrow-right" :size="14" />
+                  </NuxtLink>
                 </div>
               </div>
               <dl class="detail-list">

@@ -72,7 +72,7 @@ useSeoMeta({
 <template>
   <div>
     <section class="page-hero">
-      <div class="wrap page-hero-grid">
+      <div class="wrap page-hero-grid" data-reveal>
         <div>
           <nav class="breadcrumbs" aria-label="Breadcrumbs">
             <NuxtLink to="/">Home</NuxtLink><UiIcon name="chevron-right" :size="11" /><span aria-current="page">Shop</span>
@@ -123,7 +123,7 @@ useSeoMeta({
           </div>
         </div>
 
-        <div v-else-if="error" class="empty-state panel">
+        <div v-else-if="error" class="empty-state panel" data-reveal>
           <h3>We couldn't load the collection.</h3>
           <p>{{ error.message }}</p>
           <button type="button" class="btn btn-primary btn-sm" @click="refresh()">Try again</button>
@@ -138,10 +138,10 @@ useSeoMeta({
             <button v-if="hasFilters" type="button" class="btn-link" @click="clearFilters">Clear filters</button>
           </div>
 
-          <div v-if="data.items.length" class="product-grid">
+          <div v-if="data.items.length" class="product-grid" data-stagger>
             <ProductCard v-for="product in data.items" :key="product.id" :product="product" />
           </div>
-          <div v-else class="empty-state panel">
+          <div v-else class="empty-state panel" data-reveal>
             <UiIcon name="search" :size="28" />
             <h3>Nothing matched that search.</h3>
             <p>Try a different word, or browse the full collection by category.</p>

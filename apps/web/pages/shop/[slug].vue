@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toMinor } from '@serein/shared';
-import type { ProductDetail } from '@serein/types';
+import type { ProductDetail, ReviewSummary } from '@serein/types';
 
 const route = useRoute();
 const api = useApi();
@@ -30,6 +30,7 @@ watch(
 );
 
 const selectedVariant = computed(() => product.value?.variants.find((variant) => variant.id === selectedVariantId.value) ?? null);
+const reviewSummary = ref<ReviewSummary | null>(null);
 const available = computed(() => selectedVariant.value?.availableQuantity ?? 0);
 const maxQuantity = computed(() => Math.max(1, Math.min(50, available.value)));
 const canAdd = computed(() => Boolean(selectedVariant.value && selectedVariant.value.isActive && available.value > 0 && quantity.value <= available.value));
@@ -73,6 +74,59 @@ useHead({ title: computed(() => (product.value ? product.value.name : 'Product')
 useSeoMeta({
   description: computed(() => product.value?.shortDescription ?? 'Shop SEREIN skincare and wellness formulas.'),
 });
+
+const config = useRuntimeConfig();
+const siteUrl = String(config.public.siteUrl).replace(/\/$/, '');
+
+const jsonLdScripts = computed(() => {
+  const item = product.value;
+  if (!item) return [];
+  const variant = selectedVariant.value;
+  const price = variant ? variant.sellingPrice : item.fromPrice;
+  const inStock = variant ? variant.availableQuantity > 0 : item.inStock;
+  const canonical = `${siteUrl}${route.path}`;
+  const image = item.imageUrl ? (item.imageUrl.startsWith('http') ? item.imageUrl : `${siteUrl}${item.imageUrl}`) : undefined;
+
+  const productLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: item.name,
+    image,
+    description: item.shortDescription,
+    sku: variant?.sku,
+    brand: { '@type': 'Brand', name: 'SEREIN' },
+    offers: {
+      '@type': 'Offer',
+      url: canonical,
+      priceCurrency: 'THB',
+      price,
+      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+    },
+    ...(reviewSummary.value && reviewSummary.value.count > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: reviewSummary.value.average,
+            reviewCount: reviewSummary.value.count,
+          },
+        }
+      : {}),
+  };
+
+  const breadcrumbs = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: `${siteUrl}/shop` },
+      { '@type': 'ListItem', position: 3, name: item.name, item: canonical },
+    ],
+  };
+
+  return [productLd, breadcrumbs].map((data) => ({ type: 'application/ld+json' as const, innerHTML: JSON.stringify(data) }));
+});
+
+useHead({ script: jsonLdScripts });
 </script>
 
 <template>
@@ -90,7 +144,7 @@ useSeoMeta({
     </div>
 
     <div v-else-if="error || !product" class="wrap section">
-      <div class="empty-state panel">
+      <div class="empty-state panel" data-reveal>
         <h3>This product isn't available.</h3>
         <p>{{ error?.message || 'It may have been moved or archived.' }}</p>
         <div class="flex gap-8 wrap-flex">
@@ -185,16 +239,22 @@ useSeoMeta({
         </div>
       </section>
 
+      <section class="section-tight">
+        <div class="wrap">
+          <ReviewSection target-type="PRODUCT" :target-id="product.id" @loaded="reviewSummary = $event" />
+        </div>
+      </section>
+
       <section v-if="product.related && product.related.length" class="section section-surface">
         <div class="wrap">
-          <div class="section-head">
+          <div class="section-head" data-reveal>
             <div>
               <span class="eyebrow">Complete the ritual</span>
               <h2 style="font-size: clamp(32px, 3.4vw, 48px)">You may also like.</h2>
             </div>
             <NuxtLink :to="{ path: '/shop', query: { category: product.categorySlug } }" class="btn-link">More {{ product.categoryName }} <UiIcon name="arrow-right" :size="15" /></NuxtLink>
           </div>
-          <div class="product-grid">
+          <div class="product-grid" data-stagger>
             <ProductCard v-for="item in product.related" :key="item.id" :product="item" />
           </div>
         </div>

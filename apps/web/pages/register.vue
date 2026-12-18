@@ -57,7 +57,7 @@ useHead({ title: 'Create an account' });
 
 <template>
   <div class="auth-shell">
-    <div class="auth-visual">
+    <div class="auth-visual" data-reveal>
       <img src="/images/site/story.jpg" alt="Botanicals and warm towels at SEREIN" width="1000" height="1250" />
       <div class="auth-visual-copy">
         <blockquote>“Begin with one small ritual.”</blockquote>
