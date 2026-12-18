@@ -150,13 +150,13 @@ Results from the last local run on 18 December 2026:
 | --- | --- |
 | `pnpm lint` | passed, 6 tasks |
 | `pnpm typecheck` | passed, 6 tasks |
-| `pnpm test` | 68 passed: shared 7, web 5, API 52, Playwright 4 |
+| `pnpm test` | 75 passed: shared 7, web 5, API 57, Playwright 6 |
 | `pnpm build` | passed, 4 builds |
-| axe-core scan (local server) | 23 pages, 0 WCAG A/AA violations |
+| axe-core scan (local server) | 26 pages, 0 WCAG A/AA violations |
 | `pnpm audit --prod` | 0 vulnerabilities |
 | `docker compose config` | valid; Docker images build in CI |
 
-The deployed Netlify demo (<https://serein-studio.netlify.app>) was last audited on 18 December 2026 after the completion-systems deploy: remote smoke 13 of 13 checks passed, live audit 51 pages, 48 checks and 63 links passed (one low note for the SPA soft 404), axe scan 23 pages with 0 WCAG A/AA violations, and the deployed command-palette Playwright spec passed 2 of 2. The two mutating customer journeys were last run against the deployed site on 15 December 2026 (2 of 2 passed).
+The deployed Netlify demo (<https://serein-studio.netlify.app>) was last audited on 18 December 2026 after the auth-recovery deploy (`6b25591ee42a33d44dfba177`): remote smoke 13 of 13 checks passed, live audit 51 pages, 48 checks and 64 links passed (one low note for the SPA soft 404), the axe scan reported 26 pages with 0 WCAG A/AA violations, and the deployed command-palette spec plus an auth-recovery probe (forgot, reset and verify pages with generic responses) passed. The two mutating customer journeys were last run against the deployed site on 15 December 2026 (2 of 2 passed).
 
 The audit script and the report behind those numbers are described in [docs/testing/LIVE_AUDIT.md](docs/testing/LIVE_AUDIT.md). Test strategy and history are in [docs/testing/TEST_STRATEGY.md](docs/testing/TEST_STRATEGY.md) and [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md).
 
@@ -189,12 +189,12 @@ Other ways to run it are covered in [docs/operations/DEPLOYMENT.md](docs/operati
 ## Known gaps
 
 - Payments are sandbox only. There is no real gateway, webhook signature verification or settlement reconciliation.
-- Notifications are in-app only. There is no email or SMS delivery, no email verification, no self-service password reset and no MFA.
+- Notifications are in-app only; there are no booking or order emails, no SMS and no MFA. Password reset and email verification work through single-use links: when `RESEND_API_KEY` and `MAIL_FROM` are set the link is emailed through Resend, otherwise the app runs in demo mode and shows the link in the labelled UI.
 - The hosted site is a static SPA. Crawlers that do not run JavaScript see the shell and generic meta tags, and unknown paths return HTTP 200 with a client-rendered not-found page. `robots.txt` and a 48 URL `sitemap.xml` are served correctly.
 - Serverless limits apply: cold starts, a 6 MB function payload (the slip limit is 4 MB), in-memory rate limits per instance, no Redis cache, and maintenance that can run up to five minutes late.
 - The schema has `business_id` and `branch_id`, but the UI manages one branch. The interface is English only; Thai fonts are bundled.
 - There is no VAT engine, shipping carrier integration, POS integration or gift cards. Remaining treatment balances are marked settled offline when a service is completed.
-- The hosted database and hosting both use free tiers with manual backup dumps. Docker images build in CI but were not run as containers on this machine. Accessibility has an automated axe scan (0 WCAG A/AA violations across 23 pages) but no manual screen-reader pass, and no load test has been run.
+- The hosted database and hosting both use free tiers with manual backup dumps (last restore rehearsal 18 December 2026, see `docs/operations/BACKUP_RESTORE.md`). Docker images build in CI but were not run as containers on this machine. Accessibility has an automated axe scan (0 WCAG A/AA violations across 26 pages) but no manual screen-reader pass. A single read-only load test passed 200/200; there is no sustained soak test or performance budget.
 
 [docs/product/REQUIREMENTS.md](docs/product/REQUIREMENTS.md#remaining-work-before-commercial-launch) lists the work needed before taking real bookings and money.
 

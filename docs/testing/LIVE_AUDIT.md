@@ -151,3 +151,13 @@ Checks on the redeploy:
 | Hosted API | `/api/v1/public/reviews` returns count 3 / average 4.7 for Renewal Serum and count 1 / average 5 for Signature Radiance Facial; `/api/v1/health/ready` 200 |
 
 The two mutating customer journeys were not re-run against production on this date (they were last run on the 15 December deploy, 2/2); the local suite covers them on every run.
+
+### Auth recovery deploy (`6b25591ee42a33d44dfba177`) — 18 December 2026
+
+Migration `0002` (`auth_tokens` table and `users.email_verified_at`, existing accounts backfilled as verified) was applied to Neon and the site was redeployed with self-service password reset, email verification and the profile verification banner (demo mode: no Resend key configured, so links are returned to the labelled UI).
+
+- **Live audit:** 51 pages, 48/48 checks, 64 internal links 200, issues `{"low":1}` (SPA soft-404 note only).
+- **Remote smoke:** 13/13.
+- **axe-core:** 26 pages (added `/forgot-password`, `/reset-password?token=invalid…`, `/verify-email?token=invalid…`), 0 violations. The first live run found one serious `target-size` violation on the standalone "Back to sign in" link; it was made part of a sentence and the scan re-ran clean.
+- **Auth probe (read-only):** `/login` shows the forgot link; unknown-email reset shows the generic confirmation with no demo link; a bogus reset token shows the server's "invalid or has expired" message; a bogus verification token shows the invalid state; hosted `POST /api/v1/auth/forgot-password` answers `200 {"ok":true}` for an unknown address; zero console errors.
+- **Not run on production:** a real reset (would change a demo account's password) — covered end to end by the local `auth-recovery.spec.ts` e2e (2/2). The Resend delivery path has no key in this environment and was not exercised live.

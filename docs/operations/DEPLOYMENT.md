@@ -64,6 +64,8 @@ curl -s -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
 | `SANDBOX_PROMPTPAY_ID` | `0000000000000` |
 | `API_DOCS` | `false` (Swagger UI needs static assets; disabled in the function) |
 | `AWS_LAMBDA_JS_RUNTIME` | `nodejs22.x` |
+| `RESEND_API_KEY` | Optional. Resend API key for password-reset and email-verification mail. When empty (current state) the app runs in demo mode: the link is returned to the UI and labelled instead of emailed. |
+| `MAIL_FROM` | Optional. Verified sender for Resend, e.g. `SEREIN Studio <hello@your-domain>`. Required together with `RESEND_API_KEY` to leave demo mode. |
 
 Do not set `NODE_ENV=production` globally for builds; Netlify installs dev dependencies for the build. `NODE_ENV` defaults to `development` inside the function, which only affects debug logging.
 

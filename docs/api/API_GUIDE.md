@@ -62,12 +62,16 @@ Validation failures return `400 VALIDATION_ERROR` with `details[]`. Unknown erro
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| POST | `/auth/register` | Public, throttled 20/min | Body: `fullName, email, password` (≥ 10 chars, upper/lower/digit), `phone?`. Creates user, profile, membership; sets cookies; returns `{ user, accessTokenExpiresAt }`. Duplicate email → `409 EMAIL_IN_USE`. |
+| POST | `/auth/register` | Public, throttled 20/min | Body: `fullName, email, password` (≥ 10 chars, upper/lower/digit), `phone?`. Creates user, profile, membership; sets cookies; returns `{ user, accessTokenExpiresAt, verification }` where `verification.demoUrl` is present only when no email provider is configured. Duplicate email → `409 EMAIL_IN_USE`. |
 | POST | `/auth/login` | Public, throttled 60/min | Body: `email, password`. Invalid credentials → `401 INVALID_CREDENTIALS` (generic). Disabled account → `403 ACCOUNT_DISABLED`. |
 | POST | `/auth/refresh` | Refresh cookie + CSRF, throttled 120/min | Rotates refresh token; returns `{ user, accessTokenExpiresAt }`. |
 | POST | `/auth/logout` | Optional auth + CSRF | Revokes the current refresh family and clears auth cookies. |
 | POST | `/auth/logout-all` | Any authenticated | Revokes all refresh tokens and sets `session_invalid_before` so outstanding access tokens are rejected. |
-| GET | `/auth/me` | Authenticated | Fresh user record: `id, email, fullName, phone, role, businessId, branchId, staffProfileId, loyaltyTier`. |
+| GET | `/auth/me` | Authenticated | Fresh user record: `id, email, fullName, phone, role, businessId, branchId, staffProfileId, loyaltyTier, emailVerified`. |
+| POST | `/auth/forgot-password` | Public, throttled 20/min | Body: `email`. Always `200 { ok: true }`; creates a 30-minute single-use reset token (SHA-256 hash stored) when the account exists. In demo mode (no email provider) the response also carries `demoUrl`. |
+| POST | `/auth/reset-password` | Public, throttled 20/min | Body: `token, password`. Consumes the token, sets the new password, marks the email verified, revokes refresh sessions and stamps `session_invalid_before`. Invalid, expired or reused → `400 RESET_LINK_INVALID`. |
+| POST | `/auth/verify-email` | Public, throttled 30/min | Body: `token`. Confirms the email address. Invalid, expired or reused → `400 VERIFY_LINK_INVALID`. |
+| POST | `/auth/verify-email/resend` | Any authenticated, throttled 10/min | Issues a fresh 24-hour confirmation link for the signed-in user; returns `{ ok: true, alreadyVerified?, demoUrl? }`. |
 
 ## Customer account (`/me` — role CUSTOMER unless noted)
 

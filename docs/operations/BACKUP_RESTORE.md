@@ -137,3 +137,14 @@ Note the backup file, restore time, operator, checks performed and any data gap 
 ## Point-in-time recovery and high availability
 
 The free Neon plan and a single local PostgreSQL instance give an RPO bounded by your dump frequency (Neon's built-in history may be shorter). For commercial launch, use a managed PostgreSQL plan with automated backups, point-in-time recovery and a documented RTO/RPO; keep slip backups with the database; and run Redis with persistence if BullMQ is used.
+
+## Rehearsal record — 18 December 2026
+
+- **Source:** production Neon database (pooled TLS URL read from the Netlify production environment variables; never written to disk or the repository).
+- **Tooling:** `pg_dump` / `psql` 18.6 on the local machine; restore target was a fresh local PostgreSQL 18.6 database `serein_restore_drill` (Docker unavailable).
+- **Backup:** `pg_dump --format=plain --no-owner --no-privileges --file=…` took **30.2 s** and produced **902 KB** covering **40 tables / 475 columns** (including `reviews` and `payments.slip_data`).
+- **Restore:** `psql --single-transaction -v ON_ERROR_STOP=1` into the empty database took **0.24 s**.
+- **Compatibility note:** the Neon dump carries 478 `ALTER TABLE ONLY … ALTER COLUMN … SET (pg_attver = …)` statements (Neon runs a newer minor version; local 18.6 dumps contain none and the 18.6 server rejects that parameter). The drill restored a copy with those statements stripped. A Neon branch restore (same/newer minor) does not need that step; for older targets use a matching client version or strip the lines. Keep this in mind before restoring into an older server.
+- **Verification after restore:** table list identical (40 tables); public columns 475 = 475; row counts matched — users 48, products 28, product_variants 30, orders 60, order_items 60, appointments 236, payments 217, reviews 6, coupons 6, testimonials 4, audit_logs 23.
+- **Cleanup:** disposable database dropped and both dump files deleted.
+- **RPO / RTO:** RPO = time since the latest dump (take a fresh dump before every migration or restore). Measured RTO for this demo dataset is under a second of SQL restore plus ~30 s to pull the dump from Neon over the network; expect restore time to grow with dump size, and rehearse against a Neon branch for a production-scale RTO.

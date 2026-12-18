@@ -221,3 +221,21 @@ Not covered here: the deployed Netlify environment was not re-audited after thes
 - **Deploy:** `pnpm deploy:netlify` → deploy `6b253cecdc4e6e3542cff028` is live at <https://serein-studio.netlify.app>.
 - **Two defects found on the first deploy and fixed before the redeploy:** `useCatalogResolve` sent `sort=name` instead of `name_asc` (400 on completed order/appointment detail pages), and `/manifest.webmanifest` was served as `application/octet-stream` (added a `netlify.toml` header rule → now `application/manifest+json`).
 - **Live verification after the redeploy:** live audit 51 pages / 48 checks / 63 links, issues `{"low":1}` (SPA soft-404 note only); remote smoke 13/13; axe 23 pages / 0 violations; remote command-palette spec 2/2; feature probe on product detail showed 4.7 average / 3 reviews, JSON-LD `AggregateRating`, active service worker with controller, live footer status, zero console errors; hosted `/api/v1/public/reviews` returned count 3 / average 4.7 for Renewal Serum. The mutating remote journeys were not re-run on production; they last passed 2/2 on 15 December.
+
+## Auth recovery, backup drill, load test and audit — 18 December 2026
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Auth flow API tests | `pnpm --filter @serein/api exec vitest run auth-flows` | **Passed** — 5 tests: generic forgot-password for unknown email; reset link sets new password, verifies email, revokes the old refresh session and old password, single-use; invalid token and weak password rejected; register → verify-email marks `emailVerified`; resend requires auth and returns a fresh link then `alreadyVerified`. Full API suite 57 passing. |
+| Browser recovery e2e | `pnpm --filter @serein/e2e exec playwright test auth-recovery` | **Passed** — login → Forgot password → demo link → reset form → old password rejected, new password signs in to `/account`; registration shows the demo confirmation link → `/verify-email` success state. |
+| Migration 0002 | `pnpm db:generate`, migrate local + Neon | `auth_tokens` table + `users.email_verified_at`; existing accounts backfilled as verified. |
+| Backup/restore rehearsal | `pg_dump` hosted Neon → `psql` into local `serein_restore_drill` | Dump 30.2 s / 902 KB (40 tables); restore 0.24 s; table, column and row counts matched (users 48, orders 60, appointments 236, payments 217, reviews 6). Details and the `pg_attver` compatibility note in `docs/operations/BACKUP_RESTORE.md`. |
+| Load test (live, cold) | `node e2e/scripts/load-test.mjs https://serein-studio.netlify.app --requests 200 --concurrency 8` | 200/200 HTTP 200, 15.7 req/s, p50 339 ms, p95 1591 ms, p99 3635 ms (includes serverless cold starts). |
+| Load test (live, warm) | same command, second run | 200/200 HTTP 200, 20.1 req/s, p50 350 ms, p95 751 ms, p99 1026 ms. |
+| Load test (local baseline) | `node e2e/scripts/load-test.mjs http://localhost:3000 --requests 200 --concurrency 8` | 200/200 HTTP 200, 258.5 req/s, p50 22 ms, p95 68 ms, p99 91 ms. |
+| Dependency audit | `pnpm audit --prod --audit-level high` | 0 vulnerabilities after a `semver` override to `^7.8.6` (fixes GHSA-rfgr-cjwv-66j6 via bullmq); CI now runs "Audit production dependencies". |
+| Local suite | `pnpm test` | 6/6 tasks: shared 7, web 5, API 57, Playwright 6 (2 journeys, 2 palette, 2 auth recovery). |
+| Live after deploy `6b25591ee42a33d44dfba177` | audit-live, remote-smoke, axe-audit, auth probe | Live audit 51 pages / 48 checks / 64 links (issues `{"low":1}`, the SPA soft-404 note); remote smoke 13/13; axe 26 pages / 0 violations (three new auth pages scanned); `/login` shows the forgot link, unknown-email reset answers generically with no demo link, invalid reset/verify tokens show the server error, zero console errors. |
+| Fixes found by the scans | axe + browser probe | Forgot-password "Back to sign in" link failed axe `target-size` (24px) when it stood alone → made it part of a sentence; profile heading sizes aligned to the DESIGN.md ramp (28px / 15.5px), detector back to `[]`. |
+
+Not covered here: the mutating remote customer journeys were not re-run on production in this pass (last passed 2/2 on 15 December), and there is still no manual screen-reader audit. The email provider (Resend) path is implemented but not exercised with a live API key; demo mode was tested end to end.
