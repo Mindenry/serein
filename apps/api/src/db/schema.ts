@@ -783,6 +783,39 @@ export const testimonials = pgTable('testimonials', {
   updatedAt: updatedAt(),
 });
 
+/**
+ * Customer-submitted reviews of products and services. Creation is gated by a
+ * completed order or appointment and lands in PENDING; only APPROVED rows are
+ * ever returned by the public endpoint. One review per customer per target.
+ */
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: id(),
+    businessId: varchar('business_id', { length: 36 }).notNull().references(() => businesses.id),
+    customerId: varchar('customer_id', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    targetType: text('target_type', { enum: ['PRODUCT', 'SERVICE'] }).notNull(),
+    targetId: varchar('target_id', { length: 36 }).notNull(),
+    targetName: varchar('target_name', { length: 180 }).notNull(),
+    rating: integer('rating').notNull(),
+    comment: varchar('comment', { length: 1000 }).notNull(),
+    status: text('status', { enum: ['PENDING', 'APPROVED', 'REJECTED'] })
+      .notNull()
+      .default('PENDING'),
+    moderatedBy: varchar('moderated_by', { length: 36 }).references(() => users.id),
+    moderatedAt: timestamp('moderated_at', { withTimezone: true, mode: 'date', precision: 3 }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('reviews_customer_target_uq').on(t.customerId, t.targetType, t.targetId),
+    index('reviews_target_idx').on(t.targetType, t.targetId, t.status),
+    index('reviews_status_idx').on(t.status),
+  ],
+);
+
 export const contactMessages = pgTable(
   'contact_messages',
   {

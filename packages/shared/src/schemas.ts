@@ -404,6 +404,47 @@ export const paginationQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
 });
 
+// ── Reviews ────────────────────────────────────────────────────────────────
+export const reviewTargetTypeSchema = z.enum(['PRODUCT', 'SERVICE']);
+export type ReviewTargetTypeInput = z.infer<typeof reviewTargetTypeSchema>;
+
+export const reviewStatusSchema = z.enum(['PENDING', 'APPROVED', 'REJECTED']);
+
+export const reviewCreateSchema = z.object({
+  targetType: reviewTargetTypeSchema,
+  targetId: uuid,
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: trimmed(10, 1000),
+});
+export type ReviewCreateInput = z.infer<typeof reviewCreateSchema>;
+
+export const reviewPatchSchema = z
+  .object({
+    rating: z.coerce.number().int().min(1).max(5).optional(),
+    comment: trimmed(10, 1000).optional(),
+  })
+  .refine((value) => value.rating !== undefined || value.comment !== undefined, 'Provide a rating or a comment');
+export type ReviewPatchInput = z.infer<typeof reviewPatchSchema>;
+
+export const reviewModerationSchema = z.object({ status: z.enum(['APPROVED', 'REJECTED']) });
+export type ReviewModerationInput = z.infer<typeof reviewModerationSchema>;
+
+export const reviewListQuerySchema = z.object({
+  targetType: reviewTargetTypeSchema,
+  targetId: uuid,
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+export type ReviewListQuery = z.infer<typeof reviewListQuerySchema>;
+
+export const reviewAdminQuerySchema = z.object({
+  status: reviewStatusSchema.optional(),
+  targetType: reviewTargetTypeSchema.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type ReviewAdminQuery = z.infer<typeof reviewAdminQuerySchema>;
+
 // ── Convenience helpers used by both API and web ──────────────────────────
 export const slugify = (value: string): string =>
   value

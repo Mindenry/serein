@@ -849,6 +849,26 @@ async function seed(): Promise<void> {
         { id: uid(39, 2), businessId: BUSINESS_ID, name: 'Nawin Sathorn', email: 'nawin@example.com', subject: 'Retail stock question', message: 'Is the Velvet Barrier Cream suitable for use alongside a prescription retinoid?', status: 'READ', createdAt: today.minus({ days: 1 }).toUTC().toJSDate() },
         { id: uid(39, 3), businessId: BUSINESS_ID, name: 'Arisa Thongchai', email: 'arisa@example.com', subject: 'Gift voucher', message: 'Do you offer gift vouchers for the Half-Day Retreat? I would like to arrange one for my mother.', status: 'NEW', createdAt: today.minus({ days: 2 }).toUTC().toJSDate() },
       ]);
+      // ── Customer reviews (mixed states so the moderation queue has content) ──
+      const reviewTargets = await Promise.all([
+        tx.select().from(schema.products).where(eq(schema.products.slug, 'renewal-serum')).limit(1),
+        tx.select().from(schema.services).where(eq(schema.services.slug, 'signature-radiance-facial')).limit(1),
+      ]);
+      const reviewProduct = reviewTargets[0][0];
+      const reviewService = reviewTargets[1][0];
+      if (reviewProduct && reviewService) {
+        const reviewCustomer = (index: number) => customerIds[index % customerIds.length];
+        const reviewRows: Array<typeof schema.reviews.$inferInsert> = [
+          { id: uid(40, 1), businessId: BUSINESS_ID, customerId: reviewCustomer(0), targetType: 'PRODUCT', targetId: reviewProduct.id, targetName: reviewProduct.name, rating: 5, comment: 'Three weeks in and the dry patches around my nose have settled. It layers under the barrier cream without pilling.', status: 'APPROVED', moderatedBy: ownerId, moderatedAt: today.minus({ days: 11 }).toUTC().toJSDate(), createdAt: today.minus({ days: 12 }).toUTC().toJSDate(), updatedAt: today.minus({ days: 11 }).toUTC().toJSDate() },
+          { id: uid(40, 2), businessId: BUSINESS_ID, customerId: reviewCustomer(1), targetType: 'PRODUCT', targetId: reviewProduct.id, targetName: reviewProduct.name, rating: 4, comment: 'Quietly effective. Fewer dry patches by the second week and the finish is lighter than I expected.', status: 'APPROVED', moderatedBy: ownerId, moderatedAt: today.minus({ days: 8 }).toUTC().toJSDate(), createdAt: today.minus({ days: 9 }).toUTC().toJSDate(), updatedAt: today.minus({ days: 8 }).toUTC().toJSDate() },
+          { id: uid(40, 3), businessId: BUSINESS_ID, customerId: reviewCustomer(2), targetType: 'PRODUCT', targetId: reviewProduct.id, targetName: reviewProduct.name, rating: 5, comment: 'My aesthetician talked me through the routine after the facial. Easy to follow and no irritation so far.', status: 'APPROVED', moderatedBy: ownerId, moderatedAt: today.minus({ days: 3 }).toUTC().toJSDate(), createdAt: today.minus({ days: 4 }).toUTC().toJSDate(), updatedAt: today.minus({ days: 3 }).toUTC().toJSDate() },
+          { id: uid(40, 4), businessId: BUSINESS_ID, customerId: reviewCustomer(3), targetType: 'PRODUCT', targetId: reviewProduct.id, targetName: reviewProduct.name, rating: 4, comment: 'My third bottle. It is the one step I never skip on a late night, and a little goes a long way.', status: 'PENDING', createdAt: today.minus({ days: 1 }).toUTC().toJSDate(), updatedAt: today.minus({ days: 1 }).toUTC().toJSDate() },
+          { id: uid(40, 5), businessId: BUSINESS_ID, customerId: reviewCustomer(4), targetType: 'PRODUCT', targetId: reviewProduct.id, targetName: reviewProduct.name, rating: 3, comment: 'The texture is lovely, though I expected a faster result than four weeks of steady use.', status: 'REJECTED', moderatedBy: ownerId, moderatedAt: today.minus({ days: 2 }).toUTC().toJSDate(), createdAt: today.minus({ days: 5 }).toUTC().toJSDate(), updatedAt: today.minus({ days: 2 }).toUTC().toJSDate() },
+          { id: uid(40, 6), businessId: BUSINESS_ID, customerId: reviewCustomer(5), targetType: 'SERVICE', targetId: reviewService.id, targetName: reviewService.name, rating: 5, comment: 'The consultation before the facial was thorough and unhurried. My skin looked rested for days afterwards.', status: 'APPROVED', moderatedBy: ownerId, moderatedAt: today.minus({ days: 5 }).toUTC().toJSDate(), createdAt: today.minus({ days: 6 }).toUTC().toJSDate(), updatedAt: today.minus({ days: 5 }).toUTC().toJSDate() },
+        ];
+        await tx.insert(schema.reviews).values(reviewRows);
+      }
+
       await tx.insert(schema.auditLogs).values({
         id: randomUUID(), businessId: BUSINESS_ID, actorId: ownerId, actorEmail: 'owner@serein.example', action: 'system.seeded', entityType: 'business', entityId: BUSINESS_ID, summary: `Deterministic demo dataset seeded (${orderSeqMax} orders, ${aSeq} appointments)`, createdAt: now,
       });

@@ -28,6 +28,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StaffModule } from './modules/staff/staff.module';
 
@@ -74,6 +75,7 @@ const jobsEnabled = process.env.ENABLE_JOBS !== 'false';
     AuthModule,
     NotificationsModule,
     SettingsModule,
+  ReviewsModule,
     HealthModule,
     CatalogModule,
     InventoryModule,

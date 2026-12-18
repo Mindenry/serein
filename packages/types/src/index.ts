@@ -578,3 +578,77 @@ export interface ReportResult {
   cards: Array<{ label: string; value: string; hint?: string }>;
   tables: Array<{ title: string; columns: Array<{ key: string; label: string; align?: 'left' | 'right' }>; rows: Array<Record<string, string | number>> }>;
 }
+
+// ── Reviews ────────────────────────────────────────────────────────────────
+export type ReviewTargetType = 'PRODUCT' | 'SERVICE';
+export type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface ReviewPublic {
+  id: string;
+  rating: number;
+  comment: string;
+  customerName: string;
+  createdAt: string;
+}
+
+export interface ReviewSummary {
+  average: number;
+  count: number;
+  /** Index 0 = 1 star … index 4 = 5 stars. */
+  distribution: [number, number, number, number, number];
+}
+
+export interface ReviewListResponse {
+  summary: ReviewSummary;
+  items: ReviewPublic[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface MyReview {
+  id: string;
+  targetType: ReviewTargetType;
+  targetId: string;
+  targetName: string;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminReview {
+  id: string;
+  targetType: ReviewTargetType;
+  targetId: string;
+  targetName: string;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+  customerName: string;
+  createdAt: string;
+  updatedAt: string;
+  moderatedAt: string | null;
+}
+
+export interface ReviewActionResponse {
+  review: MyReview;
+}
+
+export interface AdminReviewActionResponse {
+  review: AdminReview;
+}
+
+export interface AdminReviewListResponse {
+  items: AdminReview[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface MyReviewListResponse {
+  items: MyReview[];
+}

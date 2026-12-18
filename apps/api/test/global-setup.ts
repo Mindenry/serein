@@ -13,7 +13,7 @@ const TABLES = [
   'order_status_history', 'appointments', 'appointment_items', 'appointment_status_history',
   'booking_holds', 'payments', 'payment_audit_logs', 'refunds', 'memberships', 'rewards',
   'reward_redemptions', 'loyalty_transactions', 'notifications', 'audit_logs', 'business_settings',
-  'testimonials', 'contact_messages',
+  'testimonials', 'contact_messages', 'reviews',
 ];
 
 export default async function setup(): Promise<void> {
