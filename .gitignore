@@ -25,3 +25,6 @@ Thumbs.db
 .vercel/
 netlify/functions-dist/
 .netlify-staging/
+
+# impeccable machine-local state (never share)
+**/.impeccable/config.local.json
