@@ -144,24 +144,23 @@ node e2e/scripts/audit-live.mjs https://serein-studio.netlify.app
 node e2e/scripts/axe-audit.mjs https://serein-studio.netlify.app
 ```
 
-Results from the last run on 15 December 2026:
+Results from the last local run on 18 December 2026:
 
 | Check | Result |
 | --- | --- |
 | `pnpm lint` | passed, 6 tasks |
 | `pnpm typecheck` | passed, 6 tasks |
-| `pnpm test -- --force` | 49 passed: shared 7, web 5, API 35, Playwright 2 |
+| `pnpm test` | 68 passed: shared 7, web 5, API 52, Playwright 4 |
 | `pnpm build` | passed, 4 builds |
-| Deployed Playwright journeys | 2 of 2 passed |
-| Remote smoke | 13 of 13 checks passed |
-| Live audit | 51 pages, 48 checks and 64 links passed; one low note for the SPA soft 404 |
-| axe-core scan | 22 pages, 0 WCAG A/AA violations |
+| axe-core scan (local server) | 23 pages, 0 WCAG A/AA violations |
 | `pnpm audit --prod` | 0 vulnerabilities |
 | `docker compose config` | valid; Docker images build in CI |
 
+The deployed Netlify demo (<https://serein-studio.netlify.app>) was last audited on 15 December 2026: Playwright journeys 2 of 2 passed, remote smoke 13 of 13 checks passed, live audit 51 pages, 48 checks and 64 links passed (one low note for the SPA soft 404), and the axe scan reported 22 pages with 0 WCAG A/AA violations.
+
 The audit script and the report behind those numbers are described in [docs/testing/LIVE_AUDIT.md](docs/testing/LIVE_AUDIT.md). Test strategy and history are in [docs/testing/TEST_STRATEGY.md](docs/testing/TEST_STRATEGY.md) and [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md).
 
-GitHub Actions runs two jobs: `verify` (lint, typecheck, build, Netlify bundle, tests and E2E against PostgreSQL 18 and Redis service containers) and `docker` (builds the API and web images). The workflow is in `.github/workflows/ci.yml`; the run on 15 December 2026 passed ([run 49562817119](https://github.com/Mindenry/serein/actions/runs/49562817119)).
+GitHub Actions runs two jobs: `verify` (lint, typecheck, build, Netlify bundle, tests and E2E against PostgreSQL 18 and Redis service containers) and `docker` (builds the API and web images). Actions run on Node 24 runtimes (`actions/checkout@v7`, `actions/setup-node@v7`, `pnpm/action-setup@v6`, `actions/upload-artifact@v7`). The workflow is in `.github/workflows/ci.yml`; every push to `main` runs both jobs.
 
 ## Netlify deployment
 
@@ -195,7 +194,7 @@ Other ways to run it are covered in [docs/operations/DEPLOYMENT.md](docs/operati
 - Serverless limits apply: cold starts, a 6 MB function payload (the slip limit is 4 MB), in-memory rate limits per instance, no Redis cache, and maintenance that can run up to five minutes late.
 - The schema has `business_id` and `branch_id`, but the UI manages one branch. The interface is English only; Thai fonts are bundled.
 - There is no VAT engine, shipping carrier integration, POS integration or gift cards. Remaining treatment balances are marked settled offline when a service is completed.
-- The hosted database and hosting both use free tiers with manual backup dumps. Docker images build in CI but were not run as containers on this machine. Accessibility has an automated axe scan (0 WCAG A/AA violations across 22 pages) but no manual screen-reader pass, and no load test has been run.
+- The hosted database and hosting both use free tiers with manual backup dumps. Docker images build in CI but were not run as containers on this machine. Accessibility has an automated axe scan (0 WCAG A/AA violations across 23 pages) but no manual screen-reader pass, and no load test has been run.
 
 [docs/product/REQUIREMENTS.md](docs/product/REQUIREMENTS.md#remaining-work-before-commercial-launch) lists the work needed before taking real bookings and money.
 
@@ -208,3 +207,4 @@ Other ways to run it are covered in [docs/operations/DEPLOYMENT.md](docs/operati
 - [Security checklist](docs/security/SECURITY_CHECKLIST.md)
 - [Deployment](docs/operations/DEPLOYMENT.md), [backup and restore](docs/operations/BACKUP_RESTORE.md) and [demo accounts](docs/operations/DEMO_ACCOUNTS.md)
 - [Product requirements](docs/product/REQUIREMENTS.md)
+- [Product truth](apps/web/PRODUCT.md) and [design system](apps/web/DESIGN.md) (Nocturne Botanica tokens, component rules and guardrails)

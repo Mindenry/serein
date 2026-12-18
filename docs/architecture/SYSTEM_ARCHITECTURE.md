@@ -72,6 +72,7 @@ Build graph: `@serein/shared` and `@serein/types` compile with `tsup` to CJS + E
 | `customers` | Profile, password change, addresses, activity, admin customer list/detail/update. |
 | `membership` | Membership summary, earn/redeem/adjust/expire/reverse points, reward catalogue, members admin. |
 | `settings` | Typed business settings, public business info with Redis cache, testimonials, contact inbox. |
+| `reviews` | Customer reviews: public approved-only listing with summary, self-service create/edit (purchase- or visit-gated), admin moderation queue with approve/reject/delete. |
 | `reports` | Dashboard aggregate (`DashboardService`) and date-ranged reports + CSV export (`ReportsService`). |
 | `notifications` | In-app notifications (list, unread count, mark read, mark all). |
 | `audit` | Global append-only audit log writes and admin listing. |

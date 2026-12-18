@@ -207,3 +207,10 @@ Run on the same host against the local PostgreSQL/Redis services. Commands actua
 | Screenshots | `node e2e/scripts/screenshots.mjs` | 31 pages re-captured with the review sections and palette trigger; `admin-reviews.png` added. |
 
 Not covered here: the deployed Netlify environment was not re-audited after these changes, and no manual screen-reader pass was run.
+
+## Design system, footer and CI — 18 December 2026
+
+- **Footer redesign:** compact dark footer (brand block with live Bangkok open/closed status, three link groups, meta row, back-to-top). Measured 453px tall on a 1440px viewport and 823px on 390px, 0 horizontal overflow on both, back-to-top returns `scrollY` to 0, hover underline scale 0 → 1 verified from computed styles, zero console errors, axe 23 pages 0 violations. All 31 screenshots refreshed.
+- **PRODUCT.md / DESIGN.md:** captured from repository evidence at the owner's direction (no interview round; labelled unconfirmed). `impeccable doctor` reports **no drift**; `impeccable detect --json --changed` returns `[]`; DESIGN.md is kept as its compact map with the full text in `apps/web/.impeccable/design-full.md` and the sidecar in `design.json`.
+- **CI:** GitHub Actions upgraded to node24 runtimes (`actions/checkout@v7`, `actions/setup-node@v7`, `pnpm/action-setup@v6`, `actions/upload-artifact@v7`) so the Node 20 deprecation annotation is gone; a run of the preceding commit passed both `verify` and `docker` jobs (run `50306545719`).
+- **Catalogue ordering fix:** the initial CI run exposed seeded `created_at` ties in the `featured` sort (CI returned a different first product than local). Public product and service sorts now append an `id` tiebreak and `apps/api/test/reviews.spec.ts` derives the product name from the query instead of hardcoding it.

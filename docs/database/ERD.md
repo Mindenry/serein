@@ -10,6 +10,8 @@ erDiagram
   BUSINESSES ||--o{ USERS : employs_or_serves
   BUSINESSES ||--o{ BUSINESS_SETTINGS : configures
   BUSINESSES ||--o{ TESTIMONIALS : publishes
+  BUSINESSES ||--o{ REVIEWS : receives
+  USERS ||--o{ REVIEWS : writes
   BUSINESSES ||--o{ CONTACT_MESSAGES : receives
   BRANCHES ||--o{ USERS : hosts
   BRANCHES ||--o{ STAFF_PROFILES : staffs
@@ -94,6 +96,7 @@ erDiagram
 - **Coupon redemptions** link a coupon to a customer and either an order or an appointment. Deleting an order cascades its redemption rows; appointment redemptions are removed explicitly when an appointment is cancelled or expires.
 - **Reward redemptions** point to the single-use coupon they issued, so the coupon code and status can be resolved.
 - **Loyalty transactions** are append-only; unique `(order_id, type)` and `(appointment_id, type)` indexes prevent duplicate `EARN` rows.
+- **Reviews** reference the customer (`customer_id`) and target a product or service polymorphically (`target_type` + `target_id`, with `target_name` snapshotted). Creation is gated server-side by a completed order containing the product or a completed appointment for the service; unique `(customer_id, target_type, target_id)` allows one review per target.
 - **Inventory movements** store both `stock_before/after` and `reserved_before/after` so reservations, commitments, releases and manual adjustments are fully auditable.
 - `coupons.target_id`, `refunds.order_id/appointment_id`, `audit_logs.entity_id`, `inventory_movements.reference_id` and `appointments.rescheduled_from_id` are polymorphic or weak references without SQL foreign keys, by design.
 

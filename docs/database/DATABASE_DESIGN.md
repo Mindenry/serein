@@ -4,6 +4,7 @@
 - **Schema source:** `apps/api/src/db/schema.ts` (`drizzle-orm/pg-core`)
 - **Migrations:** `apps/api/drizzle/`
   - `0000_true_nightmare.sql` — complete baseline schema (39 tables, indexes, foreign keys) generated after the move from MySQL 8.4 to PostgreSQL. It includes `users.session_invalid_before` and `payments.slip_data` (`bytea`).
+  - `0001_greedy_black_cat.sql` — adds the `reviews` table (customer reviews of products and services with moderation status) and its indexes (40 tables total).
 - **Migration runner:** `pnpm db:migrate` (`drizzle-orm/node-postgres/migrator`); the API never uses schema push/sync.
 - **Platform note:** the first build used MySQL 8.4 (`mysql2`). Netlify's plan could not host MySQL, so the data layer was ported to PostgreSQL 18 (Neon on Netlify). Column semantics are preserved; see `docs/architecture/DECISION_RECORDS.md` ADR-015.
 
@@ -91,6 +92,7 @@
 | `notifications` | In-app messages: user, type, title, message, link, `is_read`, timestamp. Index `(user_id, is_read, created_at)`. |
 | `business_settings` | Key/value JSON per business, unique `(business_id, key)`, `updated_by`, `updated_at`. Typed/validated in `SETTINGS_DEFINITIONS`. |
 | `testimonials` | Homepage review content: name, caption, quote, rating, featured/active, sort order. |
+| `reviews` | Customer-submitted product/service reviews: customer, target type + id + name snapshot, rating (1–5), comment, status (PENDING/APPROVED/REJECTED), moderator + timestamp. Unique `(customer_id, target_type, target_id)`; only APPROVED rows are public. |
 | `contact_messages` | Contact form inbox: name, email, phone, subject, message, status (NEW/READ/ARCHIVED), timestamp. |
 
 ## Index and constraint highlights
