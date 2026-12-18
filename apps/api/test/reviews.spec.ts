@@ -141,6 +141,7 @@ describe('Reviews: customer creation and editing', () => {
   let staffId: string;
   let serviceId: string;
   let productId: string;
+  let productName: string;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -154,7 +155,11 @@ describe('Reviews: customer creation and editing', () => {
     const services = await request(app.getHttpServer()).get(`${API}/public/services`);
     serviceId = (services.body as Array<{ id: string }>)[0].id;
     const products = await request(app.getHttpServer()).get(`${API}/public/products?limit=1`);
-    productId = products.body.items[0].id as string;
+    const firstProduct = products.body.items[0] as { id: string; name: string };
+    productId = firstProduct.id;
+    // The featured sort has no stable tiebreak across databases, so the test
+    // follows whatever product the query returns instead of naming one.
+    productName = firstProduct.name;
   });
 
   afterAll(async () => {
@@ -248,7 +253,7 @@ describe('Reviews: customer creation and editing', () => {
     expect(mine.status).toBe(200);
     expect(mine.body.items).toHaveLength(1);
     expect(mine.body.items[0].id).toBe(created.body.review.id);
-    expect(mine.body.items[0].targetName).toBe('Renewal Serum');
+    expect(mine.body.items[0].targetName).toBe(productName);
   });
 
   it('customer cannot review a product they never bought', async () => {

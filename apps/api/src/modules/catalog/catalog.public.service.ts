@@ -116,7 +116,7 @@ export class CatalogPublicService {
         .from(products)
         .innerJoin(productCategories, eq(productCategories.id, products.categoryId))
         .where(where)
-        .orderBy(...orderBy)
+        .orderBy(...orderBy, asc(products.id))
         .limit(query.limit)
         .offset((query.page - 1) * query.limit),
       this.db
@@ -251,7 +251,7 @@ export class CatalogPublicService {
       .from(services)
       .innerJoin(serviceCategories, eq(serviceCategories.id, services.categoryId))
       .where(and(...conditions))
-      .orderBy(...orderBy);
+      .orderBy(...orderBy, asc(services.id));
     return rows.map((row) => mapService(row));
   }
 
