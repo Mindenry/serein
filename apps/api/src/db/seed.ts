@@ -187,9 +187,9 @@ async function seed(): Promise<void> {
       const managerId = uid(10, 2);
       const receptionistId = uid(10, 3);
       await tx.insert(schema.users).values([
-        { id: ownerId, businessId: BUSINESS_ID, branchId: BRANCH_ID, email: 'owner@serein.example', passwordHash: hashes.owner, fullName: 'Ananya Srisuk', phone: '+66 00 000 0001', role: 'OWNER' },
-        { id: managerId, businessId: BUSINESS_ID, branchId: BRANCH_ID, email: 'manager@serein.example', passwordHash: hashes.manager, fullName: 'Kanya Pimchan', phone: '+66 00 000 0002', role: 'MANAGER' },
-        { id: receptionistId, businessId: BUSINESS_ID, branchId: BRANCH_ID, email: 'reception@serein.example', passwordHash: hashes.receptionist, fullName: 'Mali Chaiyo', phone: '+66 00 000 0003', role: 'RECEPTIONIST' },
+        { id: ownerId, businessId: BUSINESS_ID, branchId: BRANCH_ID, email: 'owner@serein.example', passwordHash: hashes.owner, fullName: 'Ananya Srisuk', phone: '+66 00 000 0001', role: 'OWNER', emailVerifiedAt: now },
+        { id: managerId, businessId: BUSINESS_ID, branchId: BRANCH_ID, email: 'manager@serein.example', passwordHash: hashes.manager, fullName: 'Kanya Pimchan', phone: '+66 00 000 0002', role: 'MANAGER', emailVerifiedAt: now },
+        { id: receptionistId, businessId: BUSINESS_ID, branchId: BRANCH_ID, email: 'reception@serein.example', passwordHash: hashes.receptionist, fullName: 'Mali Chaiyo', phone: '+66 00 000 0003', role: 'RECEPTIONIST', emailVerifiedAt: now },
       ]);
 
       const staffRows: Array<{ id: string; userId: string; template: (typeof STAFF_TEMPLATES)[number]; index: number }> = [];
@@ -207,6 +207,7 @@ async function seed(): Promise<void> {
           fullName: `${template.first} ${template.last}`,
           phone: `+66 00 100 ${String(1000 + i)}`,
           role: 'STAFF',
+          emailVerifiedAt: now,
         });
         await tx.insert(schema.staffProfiles).values({
           id: staffId,
@@ -413,6 +414,7 @@ async function seed(): Promise<void> {
           fullName: name,
           phone: `+66 08 000 ${String(1000 + i)}`,
           role: 'CUSTOMER',
+          emailVerifiedAt: now,
           createdAt: today.minus({ days: 60 - (i % 45) }).plus({ hours: 10 }).toUTC().toJSDate(),
         });
         await tx.insert(schema.customerProfiles).values({ id: uid(13, i + 1), userId, marketingOptIn: i % 3 === 0 });

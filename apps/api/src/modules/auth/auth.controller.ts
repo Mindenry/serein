@@ -1,9 +1,20 @@
-import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
-import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@serein/shared';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+  verifyEmailSchema,
+  type ForgotPasswordInput,
+  type LoginInput,
+  type RegisterInput,
+  type ResetPasswordInput,
+  type VerifyEmailInput,
+} from '@serein/shared';
 import { CurrentUser, OptionalAuth, Public, SkipCsrf } from '../../common/decorators';
 import { requestMeta } from '../../common/request';
 import type { AuthUser } from '../../common/types';
@@ -31,9 +42,44 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const session = await this.auth.register(body, requestMeta(req));
+    const { session, verification } = await this.auth.register(body, requestMeta(req));
     this.setCookies(res, session);
-    return { user: session.user, accessTokenExpiresAt: session.accessTokenExpiresAt };
+    return { user: session.user, accessTokenExpiresAt: session.accessTokenExpiresAt, verification };
+  }
+
+  @Public()
+  @SkipCsrf()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('forgot-password')
+  forgotPassword(@Body(zodPipe(forgotPasswordSchema)) body: ForgotPasswordInput, @Req() req: Request) {
+    return this.auth.requestPasswordReset(body, requestMeta(req));
+  }
+
+  @Public()
+  @SkipCsrf()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('reset-password')
+  resetPassword(@Body(zodPipe(resetPasswordSchema)) body: ResetPasswordInput, @Req() req: Request) {
+    return this.auth.resetPassword(body, requestMeta(req));
+  }
+
+  @Public()
+  @SkipCsrf()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('verify-email')
+  verifyEmail(@Body(zodPipe(verifyEmailSchema)) body: VerifyEmailInput, @Req() req: Request) {
+    return this.auth.verifyEmail(body, requestMeta(req));
+  }
+
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('verify-email/resend')
+  resendVerification(@CurrentUser() user: AuthUser, @Req() req: Request) {
+    return this.auth.resendVerification(user.id, requestMeta(req));
   }
 
   @Public()

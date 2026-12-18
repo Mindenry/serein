@@ -33,6 +33,9 @@ export const envSchema = z.object({
     .optional()
     .default('true')
     .transform((value) => value !== 'false'),
+  /** Email delivery (Resend HTTP API). When both are empty the app runs in demo mode: links are returned to the caller instead of emailed. */
+  RESEND_API_KEY: z.string().optional().default(''),
+  MAIL_FROM: z.string().optional().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;

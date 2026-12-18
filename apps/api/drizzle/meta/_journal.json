@@ -15,6 +15,13 @@
       "when": 1797581121959,
       "tag": "0001_greedy_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797608503599,
+      "tag": "0002_eminent_starhawk",
+      "breakpoints": true
     }
   ]
 }

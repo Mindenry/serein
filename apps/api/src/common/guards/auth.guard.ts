@@ -45,6 +45,7 @@ export class AuthGuard implements CanActivate {
           isActive: users.isActive,
           sessionInvalidBefore: users.sessionInvalidBefore,
           staffProfileId: staffProfiles.id,
+          emailVerifiedAt: users.emailVerifiedAt,
         })
         .from(users)
         .leftJoin(staffProfiles, eq(staffProfiles.userId, users.id))
@@ -65,6 +66,7 @@ export class AuthGuard implements CanActivate {
         businessId: user.businessId,
         branchId: user.branchId,
         staffProfileId: user.staffProfileId ?? null,
+        emailVerified: Boolean(user.emailVerifiedAt),
       };
       return true;
     } catch {

@@ -10,6 +10,7 @@ export interface AuthUser {
   branchId: string | null;
   staffProfileId: string | null;
   loyaltyTier?: LoyaltyTier | null;
+  emailVerified?: boolean;
 }
 
 export interface RequestMeta {

@@ -23,6 +23,10 @@ async function registerCustomer(page: Page, label: string): Promise<{ name: stri
   await page.fill('#reg-password', PASSWORD);
   await page.fill('#reg-confirm', PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
+  // Registration now pauses on a confirmation panel (with the demo verification link when email is unconfigured).
+  const continueLink = page.getByRole('link', { name: 'Continue to your account' });
+  await expect(continueLink).toBeVisible({ timeout: 30_000 });
+  await continueLink.click();
   await page.waitForURL((url) => url.pathname === '/account', { timeout: 30_000 });
   await expect(page.locator('h1')).toContainText('Good to see you');
   return { name, email };

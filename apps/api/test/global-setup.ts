@@ -6,7 +6,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { prepareTestEnv } from './test-env';
 
 const TABLES = [
-  'businesses', 'branches', 'users', 'refresh_tokens', 'customer_profiles', 'customer_addresses',
+  'businesses', 'branches', 'users', 'refresh_tokens', 'auth_tokens', 'customer_profiles', 'customer_addresses',
   'staff_profiles', 'staff_services', 'staff_schedules', 'staff_breaks', 'staff_time_off',
   'service_categories', 'services', 'product_categories', 'products', 'product_variants',
   'suppliers', 'inventory_movements', 'coupons', 'coupon_redemptions', 'orders', 'order_items',

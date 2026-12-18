@@ -44,6 +44,18 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+  token: trimmed(20, 256),
+  password: passwordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const verifyEmailSchema = z.object({ token: trimmed(20, 256) });
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+
 export const profileUpdateSchema = z.object({
   fullName: trimmed(2, 100).optional(),
   phone: phoneSchema,

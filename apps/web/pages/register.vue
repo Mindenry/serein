@@ -13,6 +13,16 @@ const confirmPassword = ref('');
 const fieldErrors = reactive<Record<string, string>>({});
 const error = ref('');
 const submitting = ref(false);
+const registered = ref<{ firstName: string; verifyPath: string | null } | null>(null);
+
+function relativeLink(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname + parsed.search;
+  } catch {
+    return null;
+  }
+}
 
 const redirect = computed(() => {
   const target = route.query.redirect;
@@ -37,14 +47,17 @@ async function submit(): Promise<void> {
   if (!validate()) return;
   submitting.value = true;
   try {
-    const user = await auth.register({
+    const { user, verification } = await auth.register({
       fullName: fullName.value.trim(),
       email: email.value.trim(),
       password: password.value,
       phone: phone.value.trim() || undefined,
     });
     toast.success('Welcome to SEREIN', `Your account is ready, ${user.fullName.split(' ')[0]}.`);
-    await navigateTo(redirect.value ?? '/account');
+    registered.value = {
+      firstName: user.fullName.split(' ')[0] ?? 'there',
+      verifyPath: verification?.demoUrl ? relativeLink(verification.demoUrl) : null,
+    };
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'We could not create your account.';
   } finally {
@@ -68,6 +81,18 @@ useHead({ title: 'Create an account' });
       <div class="auth-form">
         <span class="eyebrow">Join SEREIN</span>
         <h1>Create your account.</h1>
+
+        <template v-if="registered">
+          <div class="notice success" role="status">Your account is ready, {{ registered.firstName }}.</div>
+          <p>Open the confirmation link sent to your email within 24 hours to confirm your address.</p>
+          <div v-if="registered.verifyPath" class="notice" style="display: grid; gap: 12px">
+            <span>Email delivery is not set up in this demo build, so the confirmation link is shown here instead of being emailed.</span>
+            <NuxtLink :to="registered.verifyPath" class="btn btn-primary" style="justify-self: start">Open confirmation link</NuxtLink>
+          </div>
+          <NuxtLink :to="redirect ?? '/account'" class="btn btn-outline btn-lg btn-block">Continue to your account</NuxtLink>
+        </template>
+
+        <template v-else>
         <p>Book treatments, reserve products, submit payment slips and start earning membership points on completed orders.</p>
 
         <form class="form-stack" novalidate @submit.prevent="submit">
@@ -111,6 +136,7 @@ useHead({ title: 'Create an account' });
           <NuxtLink :to="{ path: '/login', query: redirect ? { redirect } : {} }">Sign in</NuxtLink>
         </p>
         <p class="hint" style="text-align: center; margin-top: 12px">By creating an account you agree to the <NuxtLink to="/policies" style="text-decoration: underline">studio policies</NuxtLink>. This is a demonstration environment — please use fictional details.</p>
+        </template>
       </div>
     </div>
   </div>

@@ -24,11 +24,28 @@ export interface AuthUser {
   branchId: string | null;
   staffProfileId?: string | null;
   loyaltyTier?: LoyaltyTier | null;
+  /** False until the account confirms its email address. Existing seeded accounts are verified. */
+  emailVerified?: boolean;
+}
+
+export interface AuthVerificationInfo {
+  sent: boolean;
+  /** Present only when no email provider is configured (demo mode): the link an email would have carried. */
+  demoUrl?: string | null;
 }
 
 export interface AuthResponse {
   user: AuthUser;
   accessTokenExpiresAt: string;
+}
+
+export interface RegisterResponse extends AuthResponse {
+  verification?: AuthVerificationInfo;
+}
+
+export interface PasswordResetRequestResponse {
+  ok: boolean;
+  demoUrl?: string;
 }
 
 export interface ApiErrorShape {

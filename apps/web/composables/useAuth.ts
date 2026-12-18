@@ -1,5 +1,5 @@
 import { ADMIN_ROLES, hasPermission, type Permission, type UserRole } from '@serein/shared';
-import type { AuthResponse, AuthUser } from '@serein/types';
+import type { AuthResponse, AuthUser, AuthVerificationInfo, RegisterResponse } from '@serein/types';
 
 export interface LoginPayload {
   email: string;
@@ -38,10 +38,10 @@ export function useAuth() {
     return response.user;
   }
 
-  async function register(payload: RegisterPayload): Promise<AuthUser> {
-    const response = await api.post<AuthResponse>('/auth/register', payload, { skipRefresh: true });
+  async function register(payload: RegisterPayload): Promise<{ user: AuthUser; verification?: AuthVerificationInfo }> {
+    const response = await api.post<RegisterResponse>('/auth/register', payload, { skipRefresh: true });
     user.value = response.user;
-    return response.user;
+    return { user: response.user, verification: response.verification };
   }
 
   async function logout(): Promise<void> {

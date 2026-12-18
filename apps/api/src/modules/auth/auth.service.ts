@@ -1,16 +1,23 @@
-import { ConflictException, ForbiddenException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { hashPassword, verifyPassword } from '../../common/password';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DB } from '../../db/client';
 import type { Database } from '../../db/client';
-import { branches, businesses, customerProfiles, memberships, refreshTokens, staffProfiles, users } from '../../db/schema';
+import { authTokens, branches, businesses, customerProfiles, memberships, refreshTokens, staffProfiles, users } from '../../db/schema';
 import type { AuthUser, JwtPayload, RequestMeta } from '../../common/types';
+import { MailerService } from '../../common/mailer.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import type { LoginInput, RegisterInput } from '@serein/shared';
+import type { ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, VerifyEmailInput } from '@serein/shared';
+
+export interface EmailVerificationIssued {
+  sent: boolean;
+  /** Present in demo mode (no email provider): the link the email would have contained. */
+  demoUrl: string | null;
+}
 
 export interface IssuedSession {
   user: AuthUser;
@@ -33,9 +40,10 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly mailer: MailerService,
   ) {}
 
-  async register(input: RegisterInput, meta: RequestMeta): Promise<IssuedSession> {
+  async register(input: RegisterInput, meta: RequestMeta): Promise<{ session: IssuedSession; verification: EmailVerificationIssued }> {
     const email = input.email.toLowerCase();
     const existing = await this.db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
     if (existing.length > 0) {
@@ -82,7 +90,9 @@ export class AuthService {
         tx,
       );
     });
-    return this.issueSession(userId, randomUUID(), null, meta);
+    const session = await this.issueSession(userId, randomUUID(), null, meta);
+    const verification = await this.sendEmailVerification({ id: userId, email, fullName: input.fullName });
+    return { session, verification };
   }
 
   async login(input: LoginInput, meta: RequestMeta): Promise<IssuedSession> {
@@ -215,6 +225,198 @@ export class AuthService {
     return user;
   }
 
+  /** Request a reset link. Always answers the same way; only demo mode (no email provider) returns the link itself. */
+  async requestPasswordReset(input: ForgotPasswordInput, meta: RequestMeta): Promise<{ ok: true; demoUrl?: string }> {
+    const email = input.email.toLowerCase();
+    const [user] = await this.db
+      .select({ id: users.id, email: users.email, fullName: users.fullName, businessId: users.businessId, isActive: users.isActive })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    let demoUrl: string | null = null;
+    if (user && user.isActive) {
+      const raw = await this.issueAuthToken(user.id, 'PASSWORD_RESET', 30 * 60_000);
+      const url = `${this.webOrigin()}/reset-password?token=${encodeURIComponent(raw)}`;
+      const delivery = await this.mailer.send(
+        user.email,
+        'Reset your SEREIN password',
+        `Hello ${user.fullName},\n\nWe received a request to reset your SEREIN password. Open this link within 30 minutes:\n\n${url}\n\nIf you did not ask for this, ignore this email; your password stays unchanged.`,
+      );
+      if (delivery.demo) demoUrl = url;
+      await this.audit.log({
+        actor: { id: user.id, email: user.email, businessId: user.businessId },
+        action: 'auth.password_reset_requested',
+        entityType: 'user',
+        entityId: user.id,
+        summary: 'Password reset link issued',
+        meta,
+      });
+    }
+    return demoUrl ? { ok: true, demoUrl } : { ok: true };
+  }
+
+  /** Consume a single-use reset token: set the new password, verify the email and revoke every existing session. */
+  async resetPassword(input: ResetPasswordInput, meta: RequestMeta): Promise<{ ok: true }> {
+    const now = new Date();
+    const tokenHash = sha256(input.token);
+    const [row] = await this.db
+      .select({
+        tokenId: authTokens.id,
+        userId: authTokens.userId,
+        email: users.email,
+        businessId: users.businessId,
+        emailVerifiedAt: users.emailVerifiedAt,
+        isActive: users.isActive,
+      })
+      .from(authTokens)
+      .innerJoin(users, eq(users.id, authTokens.userId))
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.type, 'PASSWORD_RESET'),
+          isNull(authTokens.usedAt),
+          gt(authTokens.expiresAt, now),
+        ),
+      )
+      .limit(1);
+    if (!row || !row.isActive) {
+      throw new BadRequestException({ code: 'RESET_LINK_INVALID', message: 'This reset link is invalid or has expired. Request a new one.' });
+    }
+    const passwordHash = await hashPassword(input.password);
+    await this.db.transaction(async (tx) => {
+      const consumed = await tx
+        .update(authTokens)
+        .set({ usedAt: now })
+        .where(and(eq(authTokens.id, row.tokenId), isNull(authTokens.usedAt)));
+      if ((consumed.rowCount ?? 0) !== 1) {
+        throw new BadRequestException({ code: 'RESET_LINK_INVALID', message: 'This reset link is invalid or has expired. Request a new one.' });
+      }
+      // Invalidate every other outstanding link for this account too.
+      await tx
+        .update(authTokens)
+        .set({ usedAt: now })
+        .where(and(eq(authTokens.userId, row.userId), isNull(authTokens.usedAt)));
+      await tx
+        .update(users)
+        .set({ passwordHash, sessionInvalidBefore: now, emailVerifiedAt: row.emailVerifiedAt ?? now })
+        .where(eq(users.id, row.userId));
+      await tx
+        .update(refreshTokens)
+        .set({ revokedAt: now })
+        .where(and(eq(refreshTokens.userId, row.userId), isNull(refreshTokens.revokedAt)));
+      await this.audit.log(
+        {
+          actor: { id: row.userId, email: row.email, businessId: row.businessId },
+          action: 'auth.password_reset',
+          entityType: 'user',
+          entityId: row.userId,
+          summary: 'Password reset with a single-use link; all sessions revoked',
+          meta,
+        },
+        tx,
+      );
+    });
+    return { ok: true };
+  }
+
+  /** Confirm an email address with a single-use link. */
+  async verifyEmail(input: VerifyEmailInput, meta: RequestMeta): Promise<{ ok: true }> {
+    const now = new Date();
+    const tokenHash = sha256(input.token);
+    const [row] = await this.db
+      .select({ tokenId: authTokens.id, userId: authTokens.userId, email: users.email, businessId: users.businessId })
+      .from(authTokens)
+      .innerJoin(users, eq(users.id, authTokens.userId))
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.type, 'EMAIL_VERIFY'),
+          isNull(authTokens.usedAt),
+          gt(authTokens.expiresAt, now),
+          eq(users.isActive, true),
+        ),
+      )
+      .limit(1);
+    if (!row) {
+      throw new BadRequestException({ code: 'VERIFY_LINK_INVALID', message: 'This verification link is invalid or has expired.' });
+    }
+    await this.db.transaction(async (tx) => {
+      const consumed = await tx
+        .update(authTokens)
+        .set({ usedAt: now })
+        .where(and(eq(authTokens.id, row.tokenId), isNull(authTokens.usedAt)));
+      if ((consumed.rowCount ?? 0) !== 1) {
+        throw new BadRequestException({ code: 'VERIFY_LINK_INVALID', message: 'This verification link is invalid or has expired.' });
+      }
+      await tx.update(users).set({ emailVerifiedAt: now }).where(eq(users.id, row.userId));
+      await this.audit.log(
+        {
+          actor: { id: row.userId, email: row.email, businessId: row.businessId },
+          action: 'auth.email_verified',
+          entityType: 'user',
+          entityId: row.userId,
+          summary: 'Email address confirmed',
+          meta,
+        },
+        tx,
+      );
+    });
+    return { ok: true };
+  }
+
+  /** Send a fresh verification link to the signed-in user (no-op when already verified). */
+  async resendVerification(userId: string, meta: RequestMeta): Promise<{ ok: true; alreadyVerified?: boolean; demoUrl?: string }> {
+    const [user] = await this.db
+      .select({ id: users.id, email: users.email, fullName: users.fullName, emailVerifiedAt: users.emailVerifiedAt, isActive: users.isActive, businessId: users.businessId })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!user || !user.isActive) throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Account is unavailable.' });
+    if (user.emailVerifiedAt) return { ok: true, alreadyVerified: true };
+    const verification = await this.sendEmailVerification(user);
+    await this.audit.log({
+      actor: { id: user.id, email: user.email, businessId: user.businessId },
+      action: 'auth.verification_resent',
+      entityType: 'user',
+      entityId: user.id,
+      summary: 'Verification link reissued',
+      meta,
+    });
+    return verification.demoUrl ? { ok: true, demoUrl: verification.demoUrl } : { ok: true };
+  }
+
+  private webOrigin(): string {
+    return (this.config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3000').replace(/\/$/, '');
+  }
+
+  /** Invalidate earlier unused tokens of the same type and store a fresh hashed token. Returns the raw token. */
+  private async issueAuthToken(userId: string, type: 'PASSWORD_RESET' | 'EMAIL_VERIFY', ttlMs: number): Promise<string> {
+    await this.db
+      .update(authTokens)
+      .set({ usedAt: new Date() })
+      .where(and(eq(authTokens.userId, userId), eq(authTokens.type, type), isNull(authTokens.usedAt)));
+    const raw = randomBytes(32).toString('base64url');
+    await this.db.insert(authTokens).values({
+      id: randomUUID(),
+      userId,
+      type,
+      tokenHash: sha256(raw),
+      expiresAt: new Date(Date.now() + ttlMs),
+    });
+    return raw;
+  }
+
+  private async sendEmailVerification(user: { id: string; email: string; fullName: string }): Promise<EmailVerificationIssued> {
+    const raw = await this.issueAuthToken(user.id, 'EMAIL_VERIFY', 24 * 60 * 60_000);
+    const url = `${this.webOrigin()}/verify-email?token=${encodeURIComponent(raw)}`;
+    const delivery = await this.mailer.send(
+      user.email,
+      'Confirm your SEREIN email',
+      `Hello ${user.fullName},\n\nConfirm your email address to finish setting up your SEREIN account:\n\n${url}\n\nThis link expires in 24 hours. If you did not create an account, you can ignore this email.`,
+    );
+    return { sent: delivery.delivered || delivery.demo, demoUrl: delivery.demo ? url : null };
+  }
+
   private async issueSession(
     userId: string,
     familyId: string,
@@ -268,6 +470,7 @@ export class AuthService {
         isActive: users.isActive,
         staffProfileId: staffProfiles.id,
         loyaltyTier: memberships.tier,
+        emailVerifiedAt: users.emailVerifiedAt,
       })
       .from(users)
       .leftJoin(staffProfiles, eq(staffProfiles.userId, users.id))
@@ -286,6 +489,7 @@ export class AuthService {
       branchId: row.branchId,
       staffProfileId: row.staffProfileId ?? null,
       loyaltyTier: row.loyaltyTier ?? null,
+      emailVerified: Boolean(row.emailVerifiedAt),
     };
   }
 }

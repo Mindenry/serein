@@ -75,6 +75,8 @@ export const users = pgTable(
     role: text('role', { enum: ['SUPER_ADMIN', 'OWNER', 'MANAGER', 'RECEPTIONIST', 'STAFF', 'CUSTOMER'] }).notNull(),
     isActive: boolean('is_active').notNull().default(true),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true, mode: 'date', precision: 3 }),
+    /** Set when the address is confirmed by a verification link or a password reset. */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true, mode: 'date', precision: 3 }),
     /** Access tokens issued before this instant are rejected (password change, logout-all). */
     sessionInvalidBefore: timestamp('session_invalid_before', { withTimezone: true, mode: 'date', precision: 3 }),
     createdAt: createdAt(),
@@ -102,6 +104,23 @@ export const refreshTokens = pgTable(
     index('refresh_tokens_user_idx').on(t.userId),
     index('refresh_tokens_family_idx').on(t.familyId),
   ],
+);
+
+/** Single-use tokens for self-service flows (password reset, email verification). Only the SHA-256 hash is stored. */
+export const authTokens = pgTable(
+  'auth_tokens',
+  {
+    id: id(),
+    userId: varchar('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: ['PASSWORD_RESET', 'EMAIL_VERIFY'] }).notNull(),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'date', precision: 3 }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true, mode: 'date', precision: 3 }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('auth_tokens_hash_uq').on(t.tokenHash), index('auth_tokens_user_idx').on(t.userId, t.type)],
 );
 
 export const customerProfiles = pgTable('customer_profiles', {

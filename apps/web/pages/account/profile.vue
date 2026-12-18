@@ -38,6 +38,33 @@ const profileSaving = ref(false);
 const profileError = ref('');
 const profileSuccess = ref(false);
 
+const verifySending = ref(false);
+const verifyMessage = ref('');
+const verifyLink = ref<string | null>(null);
+
+async function resendVerification(): Promise<void> {
+  verifyMessage.value = '';
+  verifyLink.value = null;
+  verifySending.value = true;
+  try {
+    const res = await api.post<{ ok: boolean; alreadyVerified?: boolean; demoUrl?: string }>('/auth/verify-email/resend', {});
+    if (res.alreadyVerified) {
+      if (auth.user.value) auth.user.value = { ...auth.user.value, emailVerified: true };
+      verifyMessage.value = 'This email is already confirmed.';
+    } else if (res.demoUrl) {
+      const parsed = new URL(res.demoUrl);
+      verifyLink.value = parsed.pathname + parsed.search;
+      verifyMessage.value = 'Email delivery is not set up in this demo build, so the confirmation link is shown here.';
+    } else {
+      verifyMessage.value = 'A new confirmation link is on its way to your inbox.';
+    }
+  } catch (err) {
+    verifyMessage.value = err instanceof Error ? err.message : 'Could not send the confirmation link.';
+  } finally {
+    verifySending.value = false;
+  }
+}
+
 watch(
   data,
   (value) => {
@@ -155,10 +182,23 @@ useHead({ title: 'Profile & security' });
     <template v-else-if="data">
       <div class="review-grid">
         <div class="stack-lg">
+          <div v-if="auth.user.value?.emailVerified === false" class="notice" style="display: grid; gap: 10px" role="status">
+            <div>
+              <strong>Confirm your email address.</strong>
+              <p style="margin: 4px 0 0">We sent a confirmation link when you created your account. Confirming helps us reach you about bookings and payment updates.</p>
+            </div>
+            <div class="flex gap-8 wrap-flex">
+              <button type="button" class="btn btn-outline btn-sm" :disabled="verifySending" @click="resendVerification">
+                {{ verifySending ? 'Sending…' : 'Send a new link' }}
+              </button>
+              <NuxtLink v-if="verifyLink" :to="verifyLink" class="btn btn-primary btn-sm">Open confirmation link</NuxtLink>
+            </div>
+            <p v-if="verifyMessage" class="hint">{{ verifyMessage }}</p>
+          </div>
           <section class="list-card" aria-labelledby="profile-title">
             <div class="list-card-head">
               <div>
-                <h2 id="profile-title" style="font-size: 26px">Personal details</h2>
+                <h2 id="profile-title" style="font-size: 28px">Personal details</h2>
                 <p class="hint">Signed in as {{ data.profile.email }} · {{ fmt.statusLabel(data.profile.loyaltyTier) }} member</p>
               </div>
             </div>
@@ -201,7 +241,7 @@ useHead({ title: 'Profile & security' });
           <section class="list-card" aria-labelledby="password-title">
             <div class="list-card-head">
               <div>
-                <h2 id="password-title" style="font-size: 26px">Password</h2>
+                <h2 id="password-title" style="font-size: 28px">Password</h2>
                 <p class="hint">Changing your password signs out every device, including this one.</p>
               </div>
             </div>
@@ -232,7 +272,7 @@ useHead({ title: 'Profile & security' });
         <aside class="stack-lg">
           <section class="panel panel-pad" aria-labelledby="security-title">
             <h2 id="security-title" class="serif" style="font-size: 28px; margin-bottom: 8px">Sessions</h2>
-            <p class="muted" style="font-size: 13.5px; line-height: 1.7">Sessions use short-lived access cookies and rotating refresh tokens. If you signed in on a shared device, sign out everywhere.</p>
+            <p class="muted" style="font-size: 15.5px; line-height: 1.7">Sessions use short-lived access cookies and rotating refresh tokens. If you signed in on a shared device, sign out everywhere.</p>
             <div class="stack-sm" style="margin-top: 16px">
               <button type="button" class="btn btn-outline btn-sm btn-block" @click="logoutHere"><UiIcon name="logout" :size="15" /> Sign out on this device</button>
               <button type="button" class="btn btn-ghost btn-sm btn-block" style="color: var(--danger)" @click="signOutEverywhere">Sign out of all devices</button>
@@ -240,7 +280,7 @@ useHead({ title: 'Profile & security' });
           </section>
 
           <section class="list-card" aria-labelledby="activity-title">
-            <div class="list-card-head"><h2 id="activity-title" style="font-size: 24px">Recent activity</h2></div>
+            <div class="list-card-head"><h2 id="activity-title" style="font-size: 28px">Recent activity</h2></div>
             <div v-if="data.activity.length === 0" class="empty-state compact"><p>No account activity recorded yet.</p></div>
             <div v-else>
               <div v-for="item in data.activity.slice(0, 12)" :key="item.id" class="list-row">

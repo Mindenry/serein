@@ -72,7 +72,10 @@ useHead({ title: 'Sign in' });
             <input id="login-email" v-model="email" class="input" type="email" autocomplete="email" placeholder="you@example.com" required />
           </div>
           <div class="field">
-            <label class="label" for="login-password">Password</label>
+            <div class="flex between items-center gap-8">
+              <label class="label" for="login-password">Password</label>
+              <NuxtLink to="/forgot-password" class="btn-link" style="font-size: 12px; min-height: 0">Forgot password?</NuxtLink>
+            </div>
             <input id="login-password" v-model="password" class="input" type="password" autocomplete="current-password" placeholder="Your password" required />
           </div>
           <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="submitting">
