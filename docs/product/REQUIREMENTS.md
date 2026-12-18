@@ -1,6 +1,6 @@
 # SEREIN Product Requirements
 
-This document records what SEREIN was asked to be, what the delivered build does, and what remains before it could take real money and real bookings. Status labels describe this repository as of 15 December 2026.
+This document records what SEREIN was asked to be, what the delivered build does, and what remains before it could take real money and real bookings. Status labels describe this repository as of 18 December 2026.
 
 ## Product overview
 
@@ -56,7 +56,9 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | FR-03 | Product variants with their own SKU, price, stock and low-stock threshold | Done | Variant selection is required before adding to cart. |
 | FR-04 | Cart persists in the browser and server re-prices every line at quote and checkout | Done | `localStorage` cart; quote endpoint; no client prices are posted. |
 | FR-05 | Contact form with rate limit and admin inbox | Done | Stored as contact message; admin and reception can mark messages new, read or archived. Replies happen outside the platform. |
-| FR-06 | SEO titles and descriptions per page | Partial | Set through Nuxt head per route; static shell includes Open Graph/Twitter tags with a 1200x630 `og-image.jpg`; `robots.txt` and a 48-URL `sitemap.xml` are served with the correct content types. On the hosted static SPA, page-specific meta tags are applied client-side, unknown routes return a soft 404 (HTTP 200), and no structured data is emitted. |
+| FR-06 | SEO titles and descriptions per page | Partial | Set through Nuxt head per route; static shell includes Open Graph/Twitter tags with a 1200x630 `og-image.jpg`; `robots.txt` and a 48-URL `sitemap.xml` are served with the correct content types. JSON-LD is now emitted: `BeautySalon` and `WebSite` on every storefront page, `Product` with `Offer` and `AggregateRating` on product pages, `Service` on treatment pages, and `BreadcrumbList` on both. On the hosted static SPA, page-specific meta tags are applied client-side and unknown routes return a soft 404 (HTTP 200). |
+| FR-07 | Command palette search (Ctrl/⌘K) | Done | Header trigger plus keyboard shortcut opens a dialog over treatments, products and pages fetched from the existing public endpoints; arrow keys, Enter and Escape, focus restored to the trigger. Covered by `e2e/tests/storefront-tools.spec.ts`. |
+| FR-08 | Installable web app shell | Done | `manifest.webmanifest` with rendered icons, `offline.html` fallback and a production-only service worker (network-first navigations, cache-first hashed assets, `/api/` and private account routes never cached). |
 
 ### Booking engine
 
@@ -96,7 +98,7 @@ Status values: **Done** means implemented and exercised by tests or a verified m
 | FR-33 | Inventory movements for purchase, sale, return, adjustment and reservation | Done | Admin stock adjustments require a reason; no negative on-hand. |
 | FR-34 | Coupons: percentage or fixed, minimum spend, maximum discount, scope by product or service or specific item, date window, total and per-customer limits, member-only | Done | Redemption checked under a coupon row lock. Reward coupons are single-use. |
 | FR-35 | Admin product, variant, category, service, inventory and supplier management | Done | Supplier records exist and can be attached to purchase movements. |
-| FR-36 | Testimonials managed by staff and shown on public pages | Done | Admin creates, edits, publishes or deletes testimonials; no customer-submitted product reviews exist. |
+| FR-36 | Testimonials managed by staff and shown on public pages | Done | Admin creates, edits, publishes or deletes testimonials. Customer-submitted reviews now exist: creation requires a completed order (product) or completed appointment (treatment), lands in `PENDING`, and only `APPROVED` rows are public. Moderation lives at `/admin/reviews` under `settings:read`; public summaries feed `AggregateRating`. |
 
 ### Accounts, membership and loyalty
 

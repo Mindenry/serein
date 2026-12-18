@@ -186,3 +186,24 @@ pnpm test -- --force
 node e2e/scripts/remote-smoke.mjs https://serein-studio.netlify.app
 E2E_BASE_URL=https://serein-studio.netlify.app pnpm --filter @serein/e2e exec playwright test --config=playwright.remote.config.ts
 ```
+
+## Completion systems — 18 December 2026
+
+Run on the same host against the local PostgreSQL/Redis services. Commands actually executed:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Review API tests | `pnpm --filter @serein/api exec vitest run reviews` | **Passed** — 17 tests: public list/summary (approved only, pagination, validation), customer eligibility (403 without a completed order or visit), duplicate guard (409), edit re-enters moderation, ownership (404), admin queue/approve/reject/delete, `settings:read` enforcement (403 for the staff role). Written test-first (red → green per task). |
+| Full suite | `pnpm test` | **Passed** — 6 Turbo tasks: shared 7, web 5, API 52, Playwright 4 (2 journeys + 2 palette). |
+| Lint / typecheck | `pnpm lint`, `pnpm typecheck` | **Passed** — 6/6 tasks each. |
+| Build | `pnpm build` | **Passed** — web build complete in 12.6 s. |
+| axe-core | `node e2e/scripts/axe-audit.mjs http://localhost:3000` | **Passed** — 23 pages (now including `/admin/reviews`), 0 violations. |
+| Palette behaviour | Playwright probes + `storefront-tools.spec.ts` | Shortcut opens after hydration, combobox focused, default page shortcuts, catalogue search, Enter navigates, Escape closes, focus returns to the trigger, empty state copy. |
+| Reviews UI | Playwright probe on `/shop/renewal-serum` | Summary 4.7 / 3 reviews, distribution bars, approved-only list, guest sees `Sign in to review` and `?review=1` stays closed, signed-in customer opens the form, short comment shows client validation, zero console errors. |
+| Admin moderation | Playwright probe on `/admin/reviews` | Nav entry present, 6 seeded rows, Pending filter shows 1, Approve action updates the queue, screenshot `docs/screenshots/admin-reviews.png`, zero console errors. |
+| JSON-LD | Playwright probe | `/` → `BeautySalon` + `WebSite`; product → `Product` + `BreadcrumbList` with `AggregateRating` 4.7 / 3; treatment → `Service` + `BreadcrumbList`; every block parses, zero console errors. |
+| PWA | Build + preview on port 3005 | Manifest link resolves with `application/manifest+json`, icons at 192/512/maskable/180, `navigator.serviceWorker.ready` resolves with a non-null controller, `node --check public/sw.js` passes. |
+| Navigation polish | Playwright probe | Loading indicator visible during a slowed navigation, `scrollY` 0 after route change, focus moved to `main[tabindex]`, reduced-motion reveals land visible (0 hidden), zero console errors. |
+| Screenshots | `node e2e/scripts/screenshots.mjs` | 31 pages re-captured with the review sections and palette trigger; `admin-reviews.png` added. |
+
+Not covered here: the deployed Netlify environment was not re-audited after these changes, and no manual screen-reader pass was run.
