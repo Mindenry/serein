@@ -56,6 +56,9 @@ await scan(anon, 'contact', '/contact');
 await scan(anon, 'policies', '/policies');
 await scan(anon, 'login', '/login');
 await scan(anon, 'register', '/register');
+await scan(anon, 'forgot password', '/forgot-password');
+await scan(anon, 'reset password', '/reset-password?token=invalid-token-value-000000000000000000000000');
+await scan(anon, 'verify email', '/verify-email?token=invalid-token-value-000000000000000000000000');
 
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 await scan(mobile, 'mobile home', '/');
