@@ -11,7 +11,7 @@ function ensureProductSlugs(): Promise<Map<string, string>> {
   if (productSlugs) return Promise.resolve(productSlugs);
   if (!productLoad) {
     productLoad = useApi()
-      .get<Paginated<ProductSummary>>('/public/products', { limit: 48, sort: 'name' })
+      .get<Paginated<ProductSummary>>('/public/products', { limit: 48, sort: 'name_asc' })
       .then((page) => {
         const map = new Map<string, string>(page.items.map((product) => [product.id, product.slug]));
         productSlugs = map;
@@ -31,7 +31,7 @@ function ensureServiceSlugs(): Promise<Map<string, string>> {
   if (serviceSlugs) return Promise.resolve(serviceSlugs);
   if (!serviceLoad) {
     serviceLoad = useApi()
-      .get<ServiceSummary[]>('/public/services', { sort: 'name' })
+      .get<ServiceSummary[]>('/public/services', { sort: 'name_asc' })
       .then((services) => {
         const map = new Map<string, string>(services.map((service) => [service.id, service.slug]));
         serviceSlugs = map;
